@@ -135,6 +135,9 @@ export default async function CommandsPage({ searchParams }) {
   };
 
   const errorMessage = errorMessages[params?.error] || null;
+console.log("EMPLOYEES ERROR:", employeesError);
+console.log("COMMANDS ERROR:", commandsError);
+
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#f1f5f9] text-slate-800">
