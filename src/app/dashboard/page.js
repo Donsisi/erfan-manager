@@ -83,9 +83,13 @@ export default async function Dashboard() {
     return <AccessDenied inactive />;
   }
 
-  if (profile.role !== "ceo") {
-    return <AccessDenied role={profile.role} />;
-  }
+  if (profile.role === "administrator") {
+  redirect("/dashboard/administrator");
+}
+
+if (profile.role !== "ceo") {
+  return <AccessDenied role={profile.role} />;
+}
 
   return (
     <main
