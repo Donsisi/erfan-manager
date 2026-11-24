@@ -5,15 +5,21 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Erfan Manager | سامانه مدیریت مؤسسه",
     short_name: "Erfan Manager",
-    description: "سامانه یکپارچه مدیریت و نظارت مؤسسه خدمات حفاظتی و نگهبانی",
+    description:
+      "سامانه یکپارچه مدیریت و نظارت مؤسسه خدمات حفاظتی و نگهبانی",
+
     lang: "fa",
     dir: "rtl",
+
     start_url: "/dashboard",
     scope: "/",
+
     display: "standalone",
     orientation: "portrait",
+
     background_color: "#101827",
     theme_color: "#101827",
+
     icons: [
       {
         src: "/icon-192.png",
@@ -22,10 +28,22 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
+        src: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "maskable",
+      },
+      {
         src: "/icon-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
+      },
+      {
+        src: "/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
       },
     ],
   };

@@ -1,4 +1,3 @@
-
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
@@ -7,6 +6,14 @@ export const metadata: Metadata = {
   title: "Erfan Manager | سامانه مدیریت مؤسسه",
   description:
     "سامانه یکپارچه مدیریت و نظارت مؤسسه خدمات حفاظتی و نگهبانی",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.png", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
@@ -14,7 +21,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#020817",
+  themeColor: "#101827",
 };
 
 export default function RootLayout({
