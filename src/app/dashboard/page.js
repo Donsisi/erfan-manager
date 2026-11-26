@@ -87,6 +87,8 @@ export default async function Dashboard() {
   redirect("/dashboard/administrator");
 }
 
+  if (profile.role === "shift_manager") redirect("/dashboard/shift-manager");
+
 if (profile.role !== "ceo") {
   return <AccessDenied role={profile.role} />;
 }
