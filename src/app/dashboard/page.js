@@ -3,8 +3,8 @@
 
 
 import { logoutAction } from "./actions";
+import EnableNotifications from "../../components/EnableNotifications";
 export const instant = false;
-
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -16,7 +16,6 @@ import {
   FileText,
   Users,
   History,
-  Bell,
   Search,
   CircleUserRound,
   LockKeyhole,
@@ -144,9 +143,7 @@ export default async function Dashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-400">
-              <Bell size={18} />
-            </div>
+            <EnableNotifications />
 
             <div className="hidden text-left sm:block">
               <p className="text-xs font-bold text-white">
