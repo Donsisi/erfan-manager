@@ -192,7 +192,7 @@ export default async function Dashboard() {
             </div>
 
             <h2 className="text-2xl font-black leading-relaxed text-white sm:text-3xl">
-              خوش آمدید، {profile.full_name}
+              خوش آمدید خانم شیراوند
             </h2>
 
             <p className="mt-3 max-w-2xl text-xs leading-8 text-slate-400 sm:text-sm">
