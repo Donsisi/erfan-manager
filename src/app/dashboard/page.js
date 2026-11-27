@@ -1,3 +1,7 @@
+
+
+
+
 import { logoutAction } from "./actions";
 export const instant = false;
 
@@ -83,15 +87,31 @@ export default async function Dashboard() {
     return <AccessDenied inactive />;
   }
 
+  // مسیر اختصاصی هر نقش سازمانی
   if (profile.role === "administrator") {
-  redirect("/dashboard/administrator");
-}
+    redirect("/dashboard/administrator");
+  }
 
-  if (profile.role === "shift_manager") redirect("/dashboard/shift-manager");
+  if (profile.role === "shift_manager") {
+    redirect("/dashboard/shift-manager");
+  }
 
-if (profile.role !== "ceo") {
-  return <AccessDenied role={profile.role} />;
-}
+  if (profile.role === "accountant") {
+    redirect("/dashboard/accountant");
+  }
+
+  if (profile.role === "clerk") {
+    redirect("/dashboard/clerk");
+  }
+
+ if (profile.role === "inspector") {
+  redirect("/dashboard/inspector");
+
+  }
+
+  if (profile.role !== "ceo") {
+    return <AccessDenied role={profile.role} />;
+  }
 
   return (
     <main
@@ -140,8 +160,12 @@ if (profile.role !== "ceo") {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300">
               <CircleUserRound size={23} />
             </div>
+
             <form action={logoutAction}>
-              <button type="submit" className="rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-400/20">
+              <button
+                type="submit"
+                className="rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-400/20"
+              >
                 خروج
               </button>
             </form>
@@ -201,6 +225,7 @@ if (profile.role !== "ceo") {
                   میز کار مدیرعامل
                 </h2>
               </div>
+
               <p className="mt-2 text-xs text-slate-500">
                 دسترسی به بخش‌های اصلی مدیریت سازمان
               </p>
@@ -328,6 +353,7 @@ if (profile.role !== "ceo") {
                 <Command size={19} className="text-cyan-400" />
                 گردش کار سازمانی
               </h2>
+
               <p className="mt-2 text-xs text-slate-500">
                 مسیر رسیدگی به دستورات و گزارش‌های سازمان
               </p>
@@ -408,3 +434,4 @@ if (profile.role !== "ceo") {
     </main>
   );
 }
+
