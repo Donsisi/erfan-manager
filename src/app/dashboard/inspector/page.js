@@ -1,8 +1,9 @@
-
 import Link from "next/link";
 import { createClient } from "../../../lib/supabase/server";
 import { redirect } from "next/navigation";
 import { logoutAction } from "../actions";
+import EnableNotifications from "../../../components/EnableNotifications";
+
 export const instant = false;
 
 export default async function InspectorDashboard() {
@@ -47,6 +48,10 @@ export default async function InspectorDashboard() {
           <p className="mt-2 text-xs text-slate-500">
             سامانه مدیریت مؤسسه رهبران
           </p>
+
+          <div className="mt-5 border-t border-white/10 pt-4">
+            <EnableNotifications />
+          </div>
         </header>
 
         <section className="rounded-2xl border border-emerald-400/20 bg-[#1B293C] p-5">
@@ -94,4 +99,3 @@ export default async function InspectorDashboard() {
     </main>
   );
 }
-
