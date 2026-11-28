@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
 import { logoutAction } from "../actions";
+import EnableNotifications from "../../../components/EnableNotifications";
 import Link from "next/link";
 
 import {
@@ -190,7 +191,15 @@ export default async function ShiftManagerPage({ searchParams }) {
           <p className="mt-3 text-sm leading-7 text-slate-400">
             دستورات مدیرعامل را مشاهده کنید، اقدامات را انجام دهید و گزارش کار را ارسال کنید.
           </p>
-        </section>
+
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
+          <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-400/10 px-4 py-2 text-xs text-emerald-300">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            حساب سازمانی فعال
+          </div>
+          <EnableNotifications />
+        </div>
+      </section>
 
         <section className="rounded-2xl border border-emerald-400/20 bg-[#1B293C] p-5">
           <Link
