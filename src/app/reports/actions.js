@@ -1,7 +1,7 @@
-
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
+import { sendPushToUser } from "../../lib/push";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -48,7 +48,7 @@ async function reviewReport(formData, decision) {
 
   const { data: command, error: commandReadError } = await supabase
     .from("commands")
-    .select("id, status")
+    .select("id, status, assigned_to")
     .eq("id", report.command_id)
     .single();
 
@@ -89,6 +89,24 @@ async function reviewReport(formData, decision) {
       .eq("id", report.command_id);
 
     redirect("/reports?error=review");
+  }
+
+  if (command.assigned_to) {
+    try {
+      await sendPushToUser(command.assigned_to, {
+        title:
+          decision === "approved"
+            ? "گزارش بازرسی تأیید شد"
+            : "گزارش بازرسی نیازمند اصلاح است",
+        body:
+          decision === "approved"
+            ? "گزارش ارسالی شما توسط مدیرعامل تأیید شد."
+            : `گزارش شما برای اصلاح برگشت داده شد: ${note}`,
+        url: "/reports",
+      });
+    } catch (pushError) {
+      console.error("REPORT REVIEW PUSH ERROR:", pushError);
+    }
   }
 
   revalidatePath("/reports");

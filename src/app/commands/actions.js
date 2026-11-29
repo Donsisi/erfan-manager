@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
+import { sendPushToUser } from "../../lib/push";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -64,6 +65,16 @@ export async function createCommand(formData) {
   if (error) {
     console.error("CREATE COMMAND ERROR:", error);
     redirect("/commands?error=database");
+  }
+
+  try {
+    await sendPushToUser(assignee.id, {
+      title: "دستور جدید",
+      body: `یک دستور جدید به شما ارجاع شد: ${title}`,
+      url: "/commands",
+    });
+  } catch (pushError) {
+    console.error("COMMAND PUSH NOTIFICATION ERROR:", pushError);
   }
 
   revalidatePath("/commands");
