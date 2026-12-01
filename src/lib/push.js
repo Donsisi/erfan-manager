@@ -1,6 +1,6 @@
 import "server-only";
 
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 let configured = false;
