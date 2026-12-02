@@ -3,10 +3,7 @@
 
 import { createClient } from "../../lib/supabase/server";
 import { sendPushToUser } from "../../lib/push";
-<<<<<<< HEAD
-=======
 import { logActivity } from "../../lib/activity-log";
->>>>>>> 1ea32a1 (Add secure CEO personnel account management)
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -71,13 +68,11 @@ export async function createCommand(formData) {
     .select("id")
     .single();
 
-  if (error) {
+  if (error || !command) {
     console.error("CREATE COMMAND ERROR:", error);
     redirect("/commands?error=database");
   }
 
-<<<<<<< HEAD
-=======
   await logActivity(supabase, {
     userId: user.id,
     action: "command_create",
@@ -86,7 +81,6 @@ export async function createCommand(formData) {
     entityId: command.id,
   });
 
->>>>>>> 1ea32a1 (Add secure CEO personnel account management)
   try {
     await sendPushToUser(assignee.id, {
       title: "دستور جدید",

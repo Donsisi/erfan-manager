@@ -1,16 +1,15 @@
+
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
-<<<<<<< HEAD
 import { sendPushToUser } from "../../lib/push";
-=======
 import { logActivity } from "../../lib/activity-log";
->>>>>>> 1ea32a1 (Add secure CEO personnel account management)
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 async function getCEO() {
   const supabase = await createClient();
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -95,7 +94,6 @@ async function reviewReport(formData, decision) {
     redirect("/reports?error=review");
   }
 
-<<<<<<< HEAD
   if (command.assigned_to) {
     try {
       await sendPushToUser(command.assigned_to, {
@@ -113,7 +111,7 @@ async function reviewReport(formData, decision) {
       console.error("REPORT REVIEW PUSH ERROR:", pushError);
     }
   }
-=======
+
   await logActivity(supabase, {
     userId: user.id,
     action:
@@ -127,7 +125,6 @@ async function reviewReport(formData, decision) {
     entityType: "command_report",
     entityId: report.id,
   });
->>>>>>> 1ea32a1 (Add secure CEO personnel account management)
 
   revalidatePath("/reports");
   revalidatePath("/commands");
