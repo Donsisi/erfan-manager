@@ -1,7 +1,12 @@
+
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
 import { sendPushToUser } from "../../lib/push";
+<<<<<<< HEAD
+=======
+import { logActivity } from "../../lib/activity-log";
+>>>>>>> 1ea32a1 (Add secure CEO personnel account management)
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -18,7 +23,7 @@ export async function createCommand(formData) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_active")
+    .select("role, is_active, full_name")
     .eq("id", user.id)
     .single();
 
@@ -53,20 +58,35 @@ export async function createCommand(formData) {
     redirect("/commands?error=date");
   }
 
-  const { error } = await supabase.from("commands").insert({
-    title,
-    description,
-    created_by: user.id,
-    assigned_to: assignee.id,
-    priority,
-    due_at: dueAt ? dueAt.toISOString() : null,
-  });
+  const { data: command, error } = await supabase
+    .from("commands")
+    .insert({
+      title,
+      description,
+      created_by: user.id,
+      assigned_to: assignee.id,
+      priority,
+      due_at: dueAt ? dueAt.toISOString() : null,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     console.error("CREATE COMMAND ERROR:", error);
     redirect("/commands?error=database");
   }
 
+<<<<<<< HEAD
+=======
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "command_create",
+    description: `دستور «${title}» توسط ${profile.full_name} ثبت شد.`,
+    entityType: "command",
+    entityId: command.id,
+  });
+
+>>>>>>> 1ea32a1 (Add secure CEO personnel account management)
   try {
     await sendPushToUser(assignee.id, {
       title: "دستور جدید",

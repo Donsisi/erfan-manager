@@ -1,6 +1,8 @@
+
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
+import { logActivity } from "../../lib/activity-log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -40,7 +42,7 @@ async function getEmployee() {
 }
 
 export async function checkInAction() {
-  const { supabase, user } = await getEmployee();
+  const { supabase, user, profile } = await getEmployee();
 
   const { data: openRecord, error: readError } = await supabase
     .from("attendance_records")
@@ -52,23 +54,33 @@ export async function checkInAction() {
   if (readError) redirect("/attendance?error=database");
   if (openRecord) redirect("/attendance?error=already-in");
 
-  const { error } = await supabase
+  const { data: record, error } = await supabase
     .from("attendance_records")
     .insert({
       employee_id: user.id,
-    });
+    })
+    .select("id")
+    .single();
 
   if (error) {
     console.error("ATTENDANCE CHECK-IN ERROR:", error);
     redirect("/attendance?error=checkin");
   }
 
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "attendance_check_in",
+    description: `${profile.full_name} ورود خود را ثبت کرد.`,
+    entityType: "attendance",
+    entityId: record?.id || null,
+  });
+
   revalidatePath("/attendance");
   redirect("/attendance?success=checkin");
 }
 
 export async function checkOutAction() {
-  const { supabase, user } = await getEmployee();
+  const { supabase, user, profile } = await getEmployee();
 
   const { data: openRecord, error: readError } = await supabase
     .from("attendance_records")
@@ -94,6 +106,14 @@ export async function checkOutAction() {
     console.error("ATTENDANCE CHECK-OUT ERROR:", error);
     redirect("/attendance?error=checkout");
   }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "attendance_check_out",
+    description: `${profile.full_name} خروج خود را ثبت کرد.`,
+    entityType: "attendance",
+    entityId: openRecord.id,
+  });
 
   revalidatePath("/attendance");
   redirect("/attendance?success=checkout");

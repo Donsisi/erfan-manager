@@ -1,7 +1,11 @@
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
+<<<<<<< HEAD
 import { sendPushToUser } from "../../lib/push";
+=======
+import { logActivity } from "../../lib/activity-log";
+>>>>>>> 1ea32a1 (Add secure CEO personnel account management)
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -15,7 +19,7 @@ async function getCEO() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_active")
+    .select("role, is_active, full_name")
     .eq("id", user.id)
     .single();
 
@@ -23,11 +27,11 @@ async function getCEO() {
     redirect("/dashboard");
   }
 
-  return { supabase, user };
+  return { supabase, user, profile };
 }
 
 async function reviewReport(formData, decision) {
-  const { supabase, user } = await getCEO();
+  const { supabase, user, profile } = await getCEO();
 
   const reportId = String(formData.get("report_id") || "").trim();
   const note = String(formData.get("review_note") || "").trim();
@@ -91,6 +95,7 @@ async function reviewReport(formData, decision) {
     redirect("/reports?error=review");
   }
 
+<<<<<<< HEAD
   if (command.assigned_to) {
     try {
       await sendPushToUser(command.assigned_to, {
@@ -108,6 +113,21 @@ async function reviewReport(formData, decision) {
       console.error("REPORT REVIEW PUSH ERROR:", pushError);
     }
   }
+=======
+  await logActivity(supabase, {
+    userId: user.id,
+    action:
+      decision === "approved"
+        ? "report_approve"
+        : "report_return",
+    description:
+      decision === "approved"
+        ? `گزارش دستور توسط ${profile.full_name} تأیید شد.`
+        : `گزارش دستور توسط ${profile.full_name} برای اصلاح بازگردانده شد. توضیح: ${note}`,
+    entityType: "command_report",
+    entityId: report.id,
+  });
+>>>>>>> 1ea32a1 (Add secure CEO personnel account management)
 
   revalidatePath("/reports");
   revalidatePath("/commands");
@@ -127,4 +147,3 @@ export async function approveReport(formData) {
 export async function returnReport(formData) {
   await reviewReport(formData, "returned");
 }
-
