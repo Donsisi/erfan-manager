@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
+import { logActivity } from "../../lib/activity-log";
 
 async function requireCEO(supabase) {
   const {
@@ -30,7 +31,7 @@ async function requireCEO(supabase) {
 export async function createProjectAction(formData) {
   const supabase = await createClient();
 
-  await requireCEO(supabase);
+  const user = await requireCEO(supabase);
 
   const project_name = String(formData.get("project_name") || "").trim();
   const client_name = String(formData.get("client_name") || "").trim();
@@ -41,17 +42,29 @@ export async function createProjectAction(formData) {
     throw new Error("نام پروژه الزامی است.");
   }
 
-  const { error } = await supabase.from("projects").insert({
-    project_name,
-    client_name: client_name || null,
-    address: address || null,
-    notes: notes || null,
-    is_active: true,
-  });
+  const { data: project, error } = await supabase
+    .from("projects")
+    .insert({
+      project_name,
+      client_name: client_name || null,
+      address: address || null,
+      notes: notes || null,
+      is_active: true,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     throw new Error("ثبت پروژه انجام نشد: " + error.message);
   }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_created",
+    description: `پروژه «${project_name}» ایجاد شد.`,
+    entityType: "project",
+    entityId: project.id,
+  });
 
   revalidatePath("/projects");
   revalidatePath("/dashboard");
