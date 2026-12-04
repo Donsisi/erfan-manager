@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
+import { logActivity } from "../../../lib/activity-log";
 import { logoutAction } from "../actions";
 import EnableNotifications from "../../../components/EnableNotifications";
 import Link from "next/link";
@@ -48,7 +49,7 @@ async function createPurchaseRequest(formData) {
     redirect("/dashboard");
   }
 
-  const { error } = await supabase
+  const { data: request, error } = await supabase
     .from("purchase_requests")
     .insert({
       title,
@@ -56,11 +57,21 @@ async function createPurchaseRequest(formData) {
       requested_by: user.id,
       status: "pending",
       priority,
-    });
+    })
+    .select("id")
+    .single();
 
   if (error) {
     redirect("/dashboard/administrator?error=save");
   }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "purchase_request_created",
+    description: `درخواست خرید «${title}» ثبت شد`,
+    entityType: "purchase_request",
+    entityId: request.id,
+  });
 
   redirect("/dashboard/administrator?success=created");
 }
@@ -98,17 +109,29 @@ async function createExpense(formData) {
     redirect("/dashboard");
   }
 
-  const { error } = await supabase.from("expenses").insert({
-    recorded_by: user.id,
-    title,
-    amount,
-    invoice_number: invoiceNumber || null,
-    vendor_name: vendorName || null,
-  });
+  const { data: expense, error } = await supabase
+    .from("expenses")
+    .insert({
+      recorded_by: user.id,
+      title,
+      amount,
+      invoice_number: invoiceNumber || null,
+      vendor_name: vendorName || null,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     redirect("/dashboard/administrator?error=expense-save");
   }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "expense_created",
+    description: `هزینه «${title}» به مبلغ ${amount} ثبت شد`,
+    entityType: "expense",
+    entityId: expense.id,
+  });
 
   redirect("/dashboard/administrator?success=expense");
 }
@@ -149,18 +172,28 @@ async function createDelivery(formData) {
     redirect("/dashboard");
   }
 
-  const { error } = await supabase
+  const { data: delivery, error } = await supabase
     .from("inventory_deliveries")
     .insert({
       recorded_by: user.id,
       item_name: itemName,
       quantity,
       recipient: recipient || null,
-    });
+    })
+    .select("id")
+    .single();
 
   if (error) {
     redirect("/dashboard/administrator?error=delivery-save");
   }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "inventory_delivery_created",
+    description: `تحویل ${quantity} واحد «${itemName}» ثبت شد`,
+    entityType: "inventory_delivery",
+    entityId: delivery.id,
+  });
 
   redirect("/dashboard/administrator?success=delivery");
 }
