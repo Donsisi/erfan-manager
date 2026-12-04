@@ -1,7 +1,9 @@
+
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
 import { sendPushToUser } from "../../lib/push";
+import { logActivity } from "../../lib/activity-log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -53,19 +55,31 @@ export async function createCommand(formData) {
     redirect("/commands?error=date");
   }
 
-  const { error } = await supabase.from("commands").insert({
-    title,
-    description,
-    created_by: user.id,
-    assigned_to: assignee.id,
-    priority,
-    due_at: dueAt ? dueAt.toISOString() : null,
-  });
+  const { data: command, error } = await supabase
+    .from("commands")
+    .insert({
+      title,
+      description,
+      created_by: user.id,
+      assigned_to: assignee.id,
+      priority,
+      due_at: dueAt ? dueAt.toISOString() : null,
+    })
+    .select("id")
+    .single();
 
-  if (error) {
+  if (error || !command) {
     console.error("CREATE COMMAND ERROR:", error);
     redirect("/commands?error=database");
   }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "command_created",
+    description: `دستور «${title}» ایجاد و ارجاع شد.`,
+    entityType: "command",
+    entityId: command.id,
+  });
 
   try {
     await sendPushToUser(assignee.id, {
