@@ -1,7 +1,9 @@
+
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
 import { sendPushToUser } from "../../lib/push";
+import { logActivity } from "../../lib/activity-log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -91,6 +93,20 @@ async function reviewReport(formData, decision) {
     redirect("/reports?error=review");
   }
 
+  await logActivity(supabase, {
+    userId: user.id,
+    action:
+      decision === "approved"
+        ? "report_approved"
+        : "report_returned",
+    description:
+      decision === "approved"
+        ? "گزارش بازرسی تأیید شد."
+        : `گزارش بازرسی برای اصلاح برگشت داده شد: ${note}`,
+    entityType: "command_report",
+    entityId: report.id,
+  });
+
   if (command.assigned_to) {
     try {
       await sendPushToUser(command.assigned_to, {
@@ -127,4 +143,3 @@ export async function approveReport(formData) {
 export async function returnReport(formData) {
   await reviewReport(formData, "returned");
 }
-
