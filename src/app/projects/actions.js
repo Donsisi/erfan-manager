@@ -1,4 +1,3 @@
-
 "use server";
 
 import { redirect } from "next/navigation";
@@ -31,7 +30,6 @@ async function requireCEO(supabase) {
 
 export async function createProjectAction(formData) {
   const supabase = await createClient();
-
   const { user, profile } = await requireCEO(supabase);
 
   const project_name = String(formData.get("project_name") || "").trim();
@@ -69,5 +67,58 @@ export async function createProjectAction(formData) {
 
   revalidatePath("/projects");
   revalidatePath("/dashboard");
+  redirect("/projects");
+}
+
+export async function updateProjectAction(formData) {
+  const supabase = await createClient();
+  const { user, profile } = await requireCEO(supabase);
+
+  const projectId = String(formData.get("project_id") || "").trim();
+  const project_name = String(formData.get("project_name") || "").trim();
+  const client_name = String(formData.get("client_name") || "").trim();
+  const address = String(formData.get("address") || "").trim();
+  const notes = String(formData.get("notes") || "").trim();
+  const is_active = formData.get("is_active") === "on";
+
+  if (!projectId) {
+    throw new Error("شناسه پروژه معتبر نیست.");
+  }
+
+  if (!project_name) {
+    throw new Error("نام پروژه الزامی است.");
+  }
+
+  const { data: project, error } = await supabase
+    .from("projects")
+    .update({
+      project_name,
+      client_name: client_name || null,
+      address: address || null,
+      notes: notes || null,
+      is_active,
+    })
+    .eq("id", projectId)
+    .select("id, project_name")
+    .single();
+
+  if (error || !project) {
+    throw new Error(
+      "ویرایش پروژه انجام نشد: " + (error?.message || "پروژه پیدا نشد.")
+    );
+  }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_update",
+    description: `اطلاعات پروژه «${project.project_name}» توسط ${profile.full_name} ویرایش شد.`,
+    entityType: "project",
+    entityId: project.id,
+  });
+
+  revalidatePath("/projects");
+  revalidatePath("/dashboard");
+  revalidatePath(`/projects/${projectId}/members`);
+
   redirect("/projects");
 }

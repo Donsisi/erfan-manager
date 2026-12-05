@@ -8,10 +8,14 @@ import {
   Plus,
   ShieldCheck,
   Users,
+  Pencil,
 } from "lucide-react";
 
 import { createClient } from "../../lib/supabase/server";
-import { createProjectAction } from "./actions";
+import {
+  createProjectAction,
+  updateProjectAction,
+} from "./actions";
 
 export const instant = false;
 
@@ -50,8 +54,15 @@ export default async function ProjectsPage() {
 
   const { data: projects, error: projectsError } = await supabase
     .from("projects")
-    .select("id, project_name, client_name, address, notes, is_active, created_at")
+    .select(
+      "id, project_name, client_name, address, notes, is_active, created_at"
+    )
     .order("created_at", { ascending: false });
+
+  const inputClass =
+    "w-full min-w-0 rounded-xl border border-white/10 bg-[#101827] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400/50";
+
+  const labelClass = "block text-xs font-bold text-slate-300";
 
   return (
     <main
@@ -61,7 +72,7 @@ export default async function ProjectsPage() {
       <div className="mx-auto max-w-6xl">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300">
               <Building2 size={26} />
             </div>
             <div>
@@ -85,7 +96,7 @@ export default async function ProjectsPage() {
 
         <section className="mb-8 rounded-3xl border border-cyan-400/10 bg-[#1B293C] p-5 sm:p-7">
           <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300">
               <Plus size={21} />
             </div>
             <div>
@@ -97,53 +108,45 @@ export default async function ProjectsPage() {
           </div>
 
           <form action={createProjectAction} className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-2 block text-xs font-bold text-slate-300">
-                نام پروژه *
-              </span>
+            <label className={labelClass}>
+              <span className="mb-2 block">نام پروژه *</span>
               <input
                 name="project_name"
                 required
                 maxLength={150}
                 placeholder="مثلاً مجتمع مسکونی سپهر"
-                className="w-full rounded-xl border border-white/10 bg-[#101827] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400/50"
+                className={inputClass}
               />
             </label>
 
-            <label className="block">
-              <span className="mb-2 block text-xs font-bold text-slate-300">
-                نام کارفرما
-              </span>
+            <label className={labelClass}>
+              <span className="mb-2 block">نام کارفرما</span>
               <input
                 name="client_name"
                 maxLength={150}
                 placeholder="نام شخص یا مجموعه کارفرما"
-                className="w-full rounded-xl border border-white/10 bg-[#101827] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400/50"
+                className={inputClass}
               />
             </label>
 
-            <label className="block sm:col-span-2">
-              <span className="mb-2 block text-xs font-bold text-slate-300">
-                نشانی پروژه
-              </span>
+            <label className={`${labelClass} sm:col-span-2`}>
+              <span className="mb-2 block">نشانی پروژه</span>
               <input
                 name="address"
                 maxLength={500}
                 placeholder="نشانی کامل محل پروژه"
-                className="w-full rounded-xl border border-white/10 bg-[#101827] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400/50"
+                className={inputClass}
               />
             </label>
 
-            <label className="block sm:col-span-2">
-              <span className="mb-2 block text-xs font-bold text-slate-300">
-                توضیحات
-              </span>
+            <label className={`${labelClass} sm:col-span-2`}>
+              <span className="mb-2 block">توضیحات</span>
               <textarea
                 name="notes"
                 rows={3}
                 maxLength={2000}
                 placeholder="توضیحات تکمیلی درباره پروژه..."
-                className="w-full resize-y rounded-xl border border-white/10 bg-[#101827] px-4 py-3 text-sm leading-7 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400/50"
+                className={`${inputClass} resize-y leading-7`}
               />
             </label>
 
@@ -160,14 +163,14 @@ export default async function ProjectsPage() {
         </section>
 
         <section className="rounded-3xl border border-white/[0.08] bg-[#1B293C] p-5 sm:p-7">
-          <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-black text-white">فهرست پروژه‌ها</h2>
               <p className="mt-1 text-xs text-slate-500">
                 پروژه‌های ثبت‌شده در سامانه
               </p>
             </div>
-            <span className="rounded-lg border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs font-bold text-cyan-300">
+            <span className="shrink-0 rounded-lg border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs font-bold text-cyan-300">
               {projects?.length || 0} پروژه
             </span>
           </div>
@@ -191,25 +194,26 @@ export default async function ProjectsPage() {
               {projects.map((project) => (
                 <article
                   key={project.id}
-                  className="rounded-2xl border border-white/[0.07] bg-[#101827] p-5"
+                  className="min-w-0 rounded-2xl border border-white/[0.07] bg-[#101827] p-4 sm:p-5"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 flex-col gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300">
                         <Building2 size={22} />
                       </div>
-                      <div className="min-w-0">
-                        <h3 className="truncate font-black text-white">
+
+                      <div className="min-w-0 flex-1">
+                        <h3 className="break-words font-black text-white">
                           {project.project_name}
                         </h3>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 break-words text-xs text-slate-500">
                           {project.client_name || "کارفرما ثبت نشده"}
                         </p>
                       </div>
                     </div>
 
                     <span
-                      className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${
+                      className={`w-fit max-w-full rounded-lg px-3 py-1.5 text-xs font-bold ${
                         project.is_active
                           ? "bg-emerald-400/10 text-emerald-300"
                           : "bg-slate-500/10 text-slate-400"
@@ -220,21 +224,103 @@ export default async function ProjectsPage() {
                   </div>
 
                   {project.address && (
-                    <p className="mt-4 flex items-start gap-2 text-xs leading-6 text-slate-400">
-                      <MapPin size={15} className="mt-1 shrink-0 text-slate-500" />
-                      {project.address}
+                    <p className="mt-4 flex min-w-0 items-start gap-2 break-words text-xs leading-6 text-slate-400">
+                      <MapPin
+                        size={15}
+                        className="mt-1 shrink-0 text-slate-500"
+                      />
+                      <span className="min-w-0">{project.address}</span>
                     </p>
                   )}
 
                   {project.notes && (
-                    <p className="mt-2 text-xs leading-6 text-slate-500">
+                    <p className="mt-2 break-words text-xs leading-6 text-slate-500">
                       {project.notes}
                     </p>
                   )}
 
+                  <details className="mt-4 overflow-hidden rounded-xl border border-amber-400/20 bg-amber-400/[0.03]">
+                    <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-4 py-3 text-xs font-bold text-amber-300 transition hover:bg-amber-400/5">
+                      <Pencil size={15} />
+                      ویرایش اطلاعات پروژه
+                    </summary>
+
+                    <form
+                      action={updateProjectAction}
+                      className="grid gap-4 border-t border-white/10 p-4"
+                    >
+                      <input
+                        type="hidden"
+                        name="project_id"
+                        value={project.id}
+                      />
+
+                      <label className={labelClass}>
+                        <span className="mb-2 block">نام پروژه *</span>
+                        <input
+                          name="project_name"
+                          required
+                          maxLength={150}
+                          defaultValue={project.project_name}
+                          className={inputClass}
+                        />
+                      </label>
+
+                      <label className={labelClass}>
+                        <span className="mb-2 block">نام کارفرما</span>
+                        <input
+                          name="client_name"
+                          maxLength={150}
+                          defaultValue={project.client_name || ""}
+                          className={inputClass}
+                        />
+                      </label>
+
+                      <label className={labelClass}>
+                        <span className="mb-2 block">نشانی پروژه</span>
+                        <textarea
+                          name="address"
+                          rows={2}
+                          maxLength={500}
+                          defaultValue={project.address || ""}
+                          className={`${inputClass} resize-y leading-7`}
+                        />
+                      </label>
+
+                      <label className={labelClass}>
+                        <span className="mb-2 block">توضیحات</span>
+                        <textarea
+                          name="notes"
+                          rows={3}
+                          maxLength={2000}
+                          defaultValue={project.notes || ""}
+                          className={`${inputClass} resize-y leading-7`}
+                        />
+                      </label>
+
+                      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-[#1B293C] p-3 text-xs font-bold text-slate-300">
+                        <input
+                          type="checkbox"
+                          name="is_active"
+                          defaultChecked={project.is_active}
+                          className="h-4 w-4 accent-cyan-400"
+                        />
+                        پروژه فعال باشد
+                      </label>
+
+                      <button
+                        type="submit"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-[#1B1608] transition hover:bg-amber-300"
+                      >
+                        <Pencil size={16} />
+                        ذخیره تغییرات
+                      </button>
+                    </form>
+                  </details>
+
                   <Link
                     href={`/projects/${project.id}/members`}
-                    className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-cyan-400/20 bg-cyan-400/5 px-4 py-3 text-xs font-bold text-cyan-300 transition hover:bg-cyan-400/10"
+                    className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-cyan-400/20 bg-cyan-400/5 px-4 py-3 text-xs font-bold text-cyan-300 transition hover:bg-cyan-400/10"
                   >
                     <Users size={15} />
                     مدیریت اعضای پروژه
