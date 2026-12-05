@@ -2,6 +2,7 @@
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
+import { sendPushToUser } from "../../lib/push";
 import { logActivity } from "../../lib/activity-log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -62,7 +63,7 @@ export async function checkInAction() {
     .select("id")
     .single();
 
-  if (error) {
+  if (error || !record) {
     console.error("ATTENDANCE CHECK-IN ERROR:", error);
     redirect("/attendance?error=checkin");
   }
@@ -72,7 +73,7 @@ export async function checkInAction() {
     action: "attendance_check_in",
     description: `${profile.full_name} ورود خود را ثبت کرد.`,
     entityType: "attendance",
-    entityId: record?.id || null,
+    entityId: record.id,
   });
 
   revalidatePath("/attendance");
@@ -93,16 +94,18 @@ export async function checkOutAction() {
     redirect("/attendance?error=no-open-record");
   }
 
-  const { error } = await supabase
+  const { data: updatedRecord, error } = await supabase
     .from("attendance_records")
     .update({
       check_out_at: new Date().toISOString(),
     })
     .eq("id", openRecord.id)
     .eq("employee_id", user.id)
-    .is("check_out_at", null);
+    .is("check_out_at", null)
+    .select("id")
+    .maybeSingle();
 
-  if (error) {
+  if (error || !updatedRecord) {
     console.error("ATTENDANCE CHECK-OUT ERROR:", error);
     redirect("/attendance?error=checkout");
   }

@@ -1,6 +1,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
+import { logActivity } from "../../../lib/activity-log";
 import { logoutAction } from "../actions";
 import EnableNotifications from "../../../components/EnableNotifications";
 import Link from "next/link";
@@ -78,14 +79,16 @@ async function submitReport(formData) {
     redirect("/dashboard/shift-manager?error=status");
   }
 
-  const { error: insertError } = await supabase
+  const { data: report, error: insertError } = await supabase
     .from("command_reports")
     .insert({
       command_id: commandId,
       submitted_by: user.id,
       report_text: reportText,
       result: result || null,
-    });
+    })
+    .select("id")
+    .single();
 
   if (insertError) {
     console.error("REPORT INSERT ERROR:", insertError);
@@ -102,6 +105,14 @@ async function submitReport(formData) {
     console.error("COMMAND STATUS UPDATE ERROR:", commandError);
     redirect("/dashboard/shift-manager?error=command");
   }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "report_submitted",
+    description: `گزارش دستور ${commandId} ارسال شد`,
+    entityType: "command_report",
+    entityId: report.id,
+  });
 
   redirect("/dashboard/shift-manager?sent=1");
 }
