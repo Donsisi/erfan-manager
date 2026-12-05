@@ -1,3 +1,4 @@
+
 import "server-only";
 
 import * as webpush from "web-push";
@@ -36,8 +37,10 @@ function configureWebPush() {
   configured = true;
 }
 
-export async function sendPushToUser(userId, notification) {
-  if (!userId) return;
+async function sendPushToUsers(userIds, notification) {
+  const uniqueIds = [...new Set((userIds || []).filter(Boolean))];
+
+  if (uniqueIds.length === 0) return;
 
   configureWebPush();
 
@@ -45,8 +48,8 @@ export async function sendPushToUser(userId, notification) {
 
   const { data: subscriptions, error } = await supabase
     .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .eq("user_id", userId);
+    .select("id, user_id, endpoint, p256dh, auth")
+    .in("user_id", uniqueIds);
 
   if (error) {
     console.error("PUSH SUBSCRIPTION READ ERROR:", error);
@@ -83,5 +86,81 @@ export async function sendPushToUser(userId, notification) {
         }
       }
     })
+  );
+}
+
+export async function sendPushToUser(userId, notification) {
+  if (!userId) return;
+  await sendPushToUsers([userId], notification);
+}
+
+export async function sendPushToRole(role, notification) {
+  if (!role) return;
+
+  const supabase = getAdminClient();
+
+  const { data: profiles, error } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("role", role)
+    .eq("is_active", true);
+
+  if (error) {
+    console.error("PUSH ROLE USERS READ ERROR:", error);
+    return;
+  }
+
+  await sendPushToUsers(
+    (profiles || []).map((profile) => profile.id),
+    notification
+  );
+}
+
+export async function sendPushToProjectRepresentatives(
+  projectId,
+  notification
+) {
+  if (!projectId) return;
+
+  const supabase = getAdminClient();
+
+  const { data: memberships, error: membershipError } = await supabase
+    .from("project_members")
+    .select("user_id")
+    .eq("project_id", projectId)
+    .eq("member_role", "project_representative")
+    .eq("is_active", true);
+
+  if (membershipError) {
+    console.error(
+      "PUSH PROJECT REPRESENTATIVES READ ERROR:",
+      membershipError
+    );
+    return;
+  }
+
+  const userIds = [
+    ...new Set((memberships || []).map((item) => item.user_id)),
+  ];
+
+  if (userIds.length === 0) return;
+
+  const { data: profiles, error: profileError } = await supabase
+    .from("profiles")
+    .select("id")
+    .in("id", userIds)
+    .eq("is_active", true);
+
+  if (profileError) {
+    console.error(
+      "PUSH REPRESENTATIVE PROFILES READ ERROR:",
+      profileError
+    );
+    return;
+  }
+
+  await sendPushToUsers(
+    (profiles || []).map((profile) => profile.id),
+    notification
   );
 }
