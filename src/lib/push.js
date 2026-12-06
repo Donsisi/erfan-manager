@@ -1,4 +1,3 @@
-
 import "server-only";
 
 import * as webpush from "web-push";
@@ -124,23 +123,26 @@ export async function sendPushToProjectRepresentatives(
 
   const supabase = getAdminClient();
 
-  const { data: memberships, error: membershipError } = await supabase
-    .from("project_members")
-    .select("user_id")
-    .eq("project_id", projectId)
-    .eq("member_role", "project_representative")
-    .eq("is_active", true);
+  const { data: representatives, error: representativeError } =
+    await supabase
+      .from("project_representatives")
+      .select("linked_profile_id")
+      .eq("project_id", projectId)
+      .eq("is_active", true)
+      .not("linked_profile_id", "is", null);
 
-  if (membershipError) {
+  if (representativeError) {
     console.error(
       "PUSH PROJECT REPRESENTATIVES READ ERROR:",
-      membershipError
+      representativeError
     );
     return;
   }
 
   const userIds = [
-    ...new Set((memberships || []).map((item) => item.user_id)),
+    ...new Set(
+      (representatives || []).map((item) => item.linked_profile_id)
+    ),
   ];
 
   if (userIds.length === 0) return;
@@ -149,6 +151,7 @@ export async function sendPushToProjectRepresentatives(
     .from("profiles")
     .select("id")
     .in("id", userIds)
+    .eq("role", "project_representative")
     .eq("is_active", true);
 
   if (profileError) {
