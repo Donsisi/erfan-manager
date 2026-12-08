@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ShieldCheck,
   Mail,
   LockKeyhole,
   Eye,
   EyeOff,
   ArrowLeft,
+  ShieldCheck,
 } from "lucide-react";
 import { createClient } from "../../lib/supabase/client";
 
@@ -48,98 +48,122 @@ export default function Login() {
   }
 
   return (
-    <main className="auth-page" dir="rtl">
-      <div className="auth-orb auth-orb-one" />
-      <div className="auth-orb auth-orb-two" />
+    <main className="login-page" dir="rtl">
+      <div className="login-decoration login-decoration-one" />
+      <div className="login-decoration login-decoration-two" />
 
-      <div className="auth-container">
-        <header className="auth-header">
-          <div className="auth-symbol">
-            <ShieldCheck size={34} />
+      <section className="login-shell">
+        <header className="login-hero">
+          <div className="login-hero-content">
+            <div className="login-institute-logo">
+              <img
+                src="/erfan-institute-logo.png"
+                alt="لوگوی مؤسسه عرفان"
+              />
+            </div>
+
+            <div className="login-heading">
+              <span className="login-eyebrow">ERFAN INSTITUTE</span>
+              <h1>سامانه مدیریت عرفان</h1>
+              <p>مدیریت یکپارچه خدمات حفاظتی و نگهبانی</p>
+            </div>
           </div>
 
-          <div className="auth-brand">
-            <span>ERFAN</span>
-            <strong>MANAGER</strong>
-          </div>
+          <div className="login-wave login-wave-one" />
+          <div className="login-wave login-wave-two" />
+          <div className="login-wave login-wave-three" />
         </header>
 
-        <section className="auth-card">
-          <div className="auth-card-heading">
-            <span className="auth-overline">SECURE PORTAL</span>
-            <h1>خوش آمدید</h1>
-            <p>برای ورود به سامانه، اطلاعات حساب خود را وارد کنید.</p>
-          </div>
+        <div className="login-content">
+          <section className="login-card">
+            <div className="login-card-heading">
+              <div className="login-card-icon">
+                <ShieldCheck size={25} />
+              </div>
 
-          <form className="auth-form" onSubmit={handleLogin}>
-            <label htmlFor="email">ایمیل</label>
-
-            <div className="auth-input-wrap">
-              <Mail size={19} />
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="ایمیل خود را وارد کنید"
-                autoComplete="username"
-                required
-                dir="ltr"
-              />
+              <span className="login-card-label">SECURE ACCESS</span>
+              <h2>خوش آمدید</h2>
+              <p>
+                برای ورود به سامانه، اطلاعات حساب کاربری خود را وارد کنید.
+              </p>
             </div>
 
-            <label htmlFor="password">رمز عبور</label>
+            <form className="login-form" onSubmit={handleLogin}>
+              <label htmlFor="email">ایمیل یا نام کاربری</label>
 
-            <div className="auth-input-wrap">
-              <LockKeyhole size={19} />
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="رمز عبور خود را وارد کنید"
-                autoComplete="current-password"
-                required
-              />
+              <div className="login-input">
+                <Mail size={19} />
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="ایمیل خود را وارد کنید"
+                  autoComplete="username"
+                  required
+                  dir="ltr"
+                />
+              </div>
+
+              <label htmlFor="password">رمز عبور</label>
+
+              <div className="login-input">
+                <LockKeyhole size={19} />
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="رمز عبور خود را وارد کنید"
+                  autoComplete="current-password"
+                  required
+                />
+
+                <button
+                  type="button"
+                  className="login-password-toggle"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label="نمایش یا مخفی کردن رمز عبور"
+                >
+                  {showPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
+                </button>
+              </div>
+
+              {error && (
+                <p className="login-error" role="alert">
+                  {error}
+                </p>
+              )}
 
               <button
-                type="button"
-                className="auth-eye"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label="نمایش یا مخفی کردن رمز عبور"
+                type="submit"
+                className="login-submit"
+                disabled={loading}
               >
-                {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                <span>
+                  {loading ? "در حال بررسی..." : "ورود به سامانه"}
+                </span>
+                {!loading && <ArrowLeft size={20} />}
               </button>
+            </form>
+
+            <div className="login-security">
+              <ShieldCheck size={16} />
+              <span>دسترسی امن و حفاظت‌شده کاربران</span>
             </div>
+          </section>
 
-            {error && (
-              <p role="alert" style={{ color: "#ef4444", fontSize: "13px" }}>
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="auth-submit"
-              disabled={loading}
-            >
-              <span>{loading ? "در حال بررسی..." : "ورود به سامانه"}</span>
-              {!loading && <ArrowLeft size={19} />}
-            </button>
-          </form>
-
-          <div className="auth-security">
-            <ShieldCheck size={15} />
-            <span>محیط امن دسترسی کاربران</span>
-          </div>
-        </section>
-
-        <footer className="auth-footer">
-          <span>POWERED BY</span>
-          <img src="/logo-sotnex.png" alt="SOTNEX" />
-          <small>SOFTWARE DEVELOPMENT</small>
-        </footer>
-      </div>
+          <footer className="login-footer">
+            <span>POWERED BY</span>
+            <img src="/logo-sotnex.png" alt="SOTNEX" />
+            <small>SOFTWARE DEVELOPMENT</small>
+          </footer>
+        </div>
+      </section>
     </main>
   );
 }
