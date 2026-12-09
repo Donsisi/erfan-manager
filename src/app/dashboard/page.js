@@ -105,6 +105,11 @@ export default async function Dashboard() {
     redirect("/dashboard/inspector");
   }
 
+  if (profile.role === "project_representative") {
+  redirect("/dashboard/project-representative");
+
+  }
+
   if (profile.role !== "ceo") {
     return <AccessDenied role={profile.role} />;
   }

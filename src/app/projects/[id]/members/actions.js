@@ -39,6 +39,12 @@ function getProjectId(formData) {
   return id;
 }
 
+function revalidateProjectPaths(projectId) {
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${projectId}/members`);
+  revalidatePath("/dashboard");
+}
+
 export async function saveProjectMemberAction(formData) {
   const supabase = await createClient();
   const user = await requireCEO(supabase);
@@ -49,9 +55,9 @@ export async function saveProjectMemberAction(formData) {
 
   if (
     !UUID_REGEX.test(userId) ||
-    !["project_representative", "board_member"].includes(memberRole)
+    memberRole !== "project_representative"
   ) {
-    throw new Error("اطلاعات عضویت معتبر نیست.");
+    throw new Error("اطلاعات نماینده پروژه معتبر نیست.");
   }
 
   const { data: project, error: projectError } = await supabase
@@ -64,156 +70,159 @@ export async function saveProjectMemberAction(formData) {
     throw new Error("پروژه موردنظر پیدا نشد.");
   }
 
-  // مسیر مستقل نماینده پروژه
-  if (memberRole === "project_representative") {
-    const { data: representativeProfile, error: profileError } =
-      await supabase
-        .from("profiles")
-        .select("id")
-        .eq("id", userId)
-        .eq("is_active", true)
-        .eq("role", "project_representative")
-        .maybeSingle();
-
-    if (profileError || !representativeProfile) {
-      throw new Error(
-        "فقط حساب فعال با نقش نماینده پروژه قابل انتخاب است."
-      );
-    }
-
-    const { data: representative, error: representativeError } =
-      await supabase
-        .from("project_representatives")
-        .select("id, linked_profile_id")
-        .eq("project_id", projectId)
-        .eq("is_active", true)
-        .maybeSingle();
-
-    if (representativeError || !representative) {
-      throw new Error(
-        "رکورد نماینده فعال برای این پروژه پیدا نشد."
-      );
-    }
-
-    if (
-      representative.linked_profile_id &&
-      representative.linked_profile_id !== userId
-    ) {
-      throw new Error(
-        "این پروژه قبلاً به حساب نماینده دیگری متصل شده است."
-      );
-    }
-
-    const { data: existingLink, error: existingLinkError } =
-      await supabase
-        .from("project_representatives")
-        .select("id")
-        .eq("linked_profile_id", userId)
-        .eq("is_active", true)
-        .neq("project_id", projectId)
-        .maybeSingle();
-
-    if (existingLinkError) {
-      throw new Error("بررسی اتصال قبلی نماینده انجام نشد.");
-    }
-
-    if (existingLink) {
-      throw new Error(
-        "این حساب نماینده قبلاً به پروژه دیگری متصل شده است."
-      );
-    }
-
-    const { error: updateError } = await supabase
-      .from("project_representatives")
-      .update({ linked_profile_id: userId })
-      .eq("id", representative.id)
-      .eq("is_active", true)
-      .or(`linked_profile_id.is.null,linked_profile_id.eq.${userId}`);
-
-    if (updateError) {
-      if (updateError.code === "23505") {
-        throw new Error(
-          "این حساب نماینده قبلاً به پروژه دیگری اختصاص داده شده است."
-        );
-      }
-
-      throw new Error("اتصال حساب نماینده به پروژه انجام نشد.");
-    }
-
-    await logActivity(supabase, {
-      userId: user.id,
-      action: "project_representative_linked",
-      description: "حساب نماینده مستقل به پروژه متصل شد.",
-      entityType: "project_representative",
-      entityId: representative.id,
-    });
-  }
-
-  // مسیر عضو هیئت‌مدیره؛ سازوکار قبلی حفظ می‌شود.
-  if (memberRole === "board_member") {
-    const { data: memberProfile, error: memberError } = await supabase
+  const { data: representativeProfile, error: profileError } =
+    await supabase
       .from("profiles")
       .select("id")
       .eq("id", userId)
       .eq("is_active", true)
-      .eq("role", "shift_manager")
+      .eq("role", "project_representative")
       .maybeSingle();
 
-    if (memberError || !memberProfile) {
-      throw new Error(
-        "فقط کاربران فعال با نقش مدیر شیفت می‌توانند عضو هیئت‌مدیره شوند."
-      );
-    }
-
-    const { data: previousMembership, error: previousError } =
-      await supabase
-        .from("project_members")
-        .select("is_active")
-        .eq("project_id", projectId)
-        .eq("user_id", userId)
-        .maybeSingle();
-
-    if (previousError) {
-      throw new Error("بررسی عضویت قبلی انجام نشد.");
-    }
-
-    const { error: saveError } = await supabase
-      .from("project_members")
-      .upsert(
-        {
-          project_id: projectId,
-          user_id: userId,
-          member_role: "board_member",
-          is_active: true,
-        },
-        { onConflict: "project_id,user_id" }
-      );
-
-    if (saveError) {
-      throw new Error("ثبت عضویت هیئت‌مدیره انجام نشد.");
-    }
-
-    const description = !previousMembership
-      ? "عضو هیئت‌مدیره جدیدی به پروژه اضافه شد."
-      : !previousMembership.is_active
-        ? "عضویت عضو هیئت‌مدیره مجدداً فعال شد."
-        : "اطلاعات عضویت عضو هیئت‌مدیره ویرایش شد.";
-
-    await logActivity(supabase, {
-      userId: user.id,
-      action: "project_member_saved",
-      description,
-      entityType: "project_member",
-    });
+  if (profileError || !representativeProfile) {
+    throw new Error(
+      "فقط حساب فعال با نقش نماینده پروژه قابل انتخاب است."
+    );
   }
 
-  revalidatePath("/projects");
-  revalidatePath(`/projects/${projectId}/members`);
-  revalidatePath("/dashboard");
+  const { data: representative, error: representativeError } =
+    await supabase
+      .from("project_representatives")
+      .select("id, linked_profile_id")
+      .eq("project_id", projectId)
+      .eq("is_active", true)
+      .maybeSingle();
 
+  if (representativeError || !representative) {
+    throw new Error("رکورد نماینده فعال برای این پروژه پیدا نشد.");
+  }
+
+  if (
+    representative.linked_profile_id &&
+    representative.linked_profile_id !== userId
+  ) {
+    throw new Error(
+      "این پروژه قبلاً به حساب نماینده دیگری متصل شده است."
+    );
+  }
+
+  const { data: existingLink, error: existingLinkError } =
+    await supabase
+      .from("project_representatives")
+      .select("id")
+      .eq("linked_profile_id", userId)
+      .eq("is_active", true)
+      .neq("project_id", projectId)
+      .maybeSingle();
+
+  if (existingLinkError) {
+    throw new Error("بررسی اتصال قبلی نماینده انجام نشد.");
+  }
+
+  if (existingLink) {
+    throw new Error(
+      "این حساب نماینده قبلاً به پروژه دیگری متصل شده است."
+    );
+  }
+
+  const { error: updateError } = await supabase
+    .from("project_representatives")
+    .update({ linked_profile_id: userId })
+    .eq("id", representative.id)
+    .eq("is_active", true)
+    .or(`linked_profile_id.is.null,linked_profile_id.eq.${userId}`);
+
+  if (updateError) {
+    if (updateError.code === "23505") {
+      throw new Error(
+        "این حساب نماینده قبلاً به پروژه دیگری اختصاص داده شده است."
+      );
+    }
+
+    throw new Error("اتصال حساب نماینده به پروژه انجام نشد.");
+  }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_representative_linked",
+    description: "حساب نماینده مستقل به پروژه متصل شد.",
+    entityType: "project_representative",
+    entityId: representative.id,
+  });
+
+  revalidateProjectPaths(projectId);
   redirect(`/projects/${projectId}/members`);
 }
 
+export async function saveProjectGuardSupervisorAction(formData) {
+  const supabase = await createClient();
+  const user = await requireCEO(supabase);
+
+  const projectId = getProjectId(formData);
+  const guardId = String(formData.get("guard_id") || "").trim();
+
+  if (!UUID_REGEX.test(guardId)) {
+    throw new Error("شناسه نگهبان معتبر نیست.");
+  }
+
+  const { data: guard, error: guardError } = await supabase
+    .from("guards")
+    .select("id")
+    .eq("id", guardId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (guardError || !guard) {
+    throw new Error("فقط نگهبان فعال قابل انتخاب است.");
+  }
+
+  const { data: currentAssignment, error: assignmentError } =
+    await supabase
+      .from("project_guard_supervisors")
+      .select("id, guard_id")
+      .eq("project_id", projectId)
+      .is("end_at", null)
+      .maybeSingle();
+
+  if (assignmentError) {
+    throw new Error("بررسی سرپرست فعلی پروژه انجام نشد.");
+  }
+
+  if (currentAssignment?.guard_id === guardId) {
+    revalidateProjectPaths(projectId);
+    redirect(`/projects/${projectId}/members`);
+  }
+
+  const { data: assignmentId, error: rpcError } = await supabase.rpc(
+    "assign_project_guard_supervisor",
+    {
+      p_project_id: projectId,
+      p_guard_id: guardId,
+    }
+  );
+
+  if (rpcError || !assignmentId) {
+    throw new Error(
+      rpcError?.message || "ثبت سرپرست نگهبان پروژه انجام نشد."
+    );
+  }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_guard_supervisor_assigned",
+    description: "سرپرست نگهبان پروژه ثبت یا جایگزین شد.",
+    entityType: "project_guard_supervisor",
+    entityId: assignmentId,
+  });
+
+  revalidateProjectPaths(projectId);
+  redirect(`/projects/${projectId}/members`);
+}
+
+/**
+ * برای حفظ امکان مدیریت سوابق قدیمی board_member نگه داشته شده است.
+ * این اکشن دیگر مسیر افزودن عضو جدید نیست.
+ */
 export async function deactivateProjectMemberAction(formData) {
   const supabase = await createClient();
   const user = await requireCEO(supabase);
@@ -240,18 +249,16 @@ export async function deactivateProjectMemberAction(formData) {
   }
 
   if (!deactivatedMember) {
-    throw new Error("عضویت فعال هیئت‌مدیره موردنظر پیدا نشد.");
+    throw new Error("عضویت فعال موردنظر پیدا نشد.");
   }
 
   await logActivity(supabase, {
     userId: user.id,
     action: "project_member_deactivated",
-    description: "عضویت عضو هیئت‌مدیره پروژه غیرفعال شد.",
+    description: "عضویت قدیمی عضو پروژه غیرفعال شد.",
     entityType: "project_member",
   });
 
-  revalidatePath("/projects");
-  revalidatePath(`/projects/${projectId}/members`);
-
+  revalidateProjectPaths(projectId);
   redirect(`/projects/${projectId}/members`);
 }

@@ -4,26 +4,23 @@ import { connection } from "next/server";
 import {
   ArrowRight,
   Building2,
-  UserPlus,
   Users,
   UserCheck,
-  UserX,
+  ShieldCheck,
+  UserRound,
 } from "lucide-react";
 
 import { createClient } from "../../../../lib/supabase/server";
 import {
   saveProjectMemberAction,
-  deactivateProjectMemberAction,
+  saveProjectGuardSupervisorAction,
 } from "./actions";
 
 export const instant = false;
 
 export const metadata = {
-  title: "مدیریت اعضای پروژه | عرفان منیجر",
+  title: "مدیریت نماینده و سرپرست پروژه | عرفان منیجر",
 };
-
-const inputClass =
-  "w-full rounded-xl border border-white/10 bg-[#101827] px-4 py-3 text-sm text-white outline-none focus:border-cyan-400/50";
 
 export default async function ProjectMembersPage({ params }) {
   await connection();
@@ -56,31 +53,7 @@ export default async function ProjectMembersPage({ params }) {
 
   if (projectError || !project) notFound();
 
-  // فقط عضویت‌های فعال در فهرست اعضا نمایش داده می‌شوند.
-  const {
-    data: memberships,
-    error: membershipsError,
-  } = await supabase
-    .from("project_members")
-    .select("user_id, member_role, is_active, created_at")
-    .eq("project_id", id)
-    .eq("is_active", true)
-    .order("created_at", { ascending: true });
-
-  const memberIds = (memberships || []).map((item) => item.user_id);
-
-  const { data: memberProfiles } = memberIds.length
-    ? await supabase
-        .from("profiles")
-        .select("id, full_name, role, is_active")
-        .in("id", memberIds)
-    : { data: [] };
-
-  const profileMap = new Map(
-    (memberProfiles || []).map((item) => [item.id, item])
-  );
-
-  // رکورد نماینده فعال همین پروژه؛ اطلاعات هویتی نماینده از این جدول می‌آید.
+  // اطلاعات نماینده پروژه
   const {
     data: projectRepresentative,
     error: representativeError,
@@ -93,7 +66,6 @@ export default async function ProjectMembersPage({ params }) {
     .eq("is_active", true)
     .maybeSingle();
 
-  // حساب‌های مستقل و فعال نمایندگان پروژه.
   const {
     data: representativeProfiles,
     error: representativeProfilesError,
@@ -104,7 +76,6 @@ export default async function ProjectMembersPage({ params }) {
     .eq("role", "project_representative")
     .order("full_name", { ascending: true });
 
-  // حساب‌هایی که قبلاً به یک پروژه فعال متصل شده‌اند.
   const { data: linkedRepresentatives } = await supabase
     .from("project_representatives")
     .select("project_id, linked_profile_id")
@@ -123,25 +94,6 @@ export default async function ProjectMembersPage({ params }) {
       item.id !== projectRepresentative?.linked_profile_id
   );
 
-  // عضو هیئت‌مدیره همچنان از بین مدیران شیفت فعال انتخاب می‌شود.
-  const {
-    data: availableShiftManagers,
-    error: shiftManagersError,
-  } = await supabase
-    .from("profiles")
-    .select("id, full_name, role")
-    .eq("is_active", true)
-    .eq("role", "shift_manager")
-    .order("full_name", { ascending: true });
-
-  const activeMemberIds = new Set(
-    (memberships || []).map((item) => item.user_id)
-  );
-
-  const boardMemberCandidates = (availableShiftManagers || []).filter(
-    (item) => !activeMemberIds.has(item.id)
-  );
-
   const currentRepresentativeProfile = projectRepresentative?.linked_profile_id
     ? await supabase
         .from("profiles")
@@ -150,9 +102,35 @@ export default async function ProjectMembersPage({ params }) {
         .maybeSingle()
     : { data: null };
 
-  const roleLabels = {
-    board_member: "عضو هیئت‌مدیره",
-  };
+  // فهرست تمام نگهبانان فعال
+  const {
+    data: activeGuards,
+    error: guardsError,
+  } = await supabase
+    .from("guards")
+    .select("id, full_name, personnel_code")
+    .eq("is_active", true)
+    .order("full_name", { ascending: true });
+
+  // سرپرست فعال فعلی پروژه
+  const {
+    data: currentSupervisor,
+    error: supervisorError,
+  } = await supabase
+    .from("project_guard_supervisors")
+    .select(`
+      id,
+      guard_id,
+      start_at,
+      guard:guards!project_guard_supervisors_guard_id_fkey (
+        id,
+        full_name,
+        personnel_code
+      )
+    `)
+    .eq("project_id", id)
+    .is("end_at", null)
+    .maybeSingle();
 
   return (
     <main
@@ -168,7 +146,7 @@ export default async function ProjectMembersPage({ params }) {
 
             <div>
               <h1 className="text-xl font-black text-white">
-                اعضای پروژه
+                مدیریت نماینده و سرپرست پروژه
               </h1>
               <p className="mt-1 text-xs text-slate-400">
                 {project.project_name}
@@ -185,15 +163,16 @@ export default async function ProjectMembersPage({ params }) {
           </Link>
         </header>
 
-        <section className="mb-7 rounded-3xl border border-cyan-400/10 bg-[#1B293C] p-5 sm:p-7">
-          <div className="mb-5 flex items-center gap-3">
+        {/* بخش نماینده پروژه */}
+        <section className="mb-6 rounded-3xl border border-cyan-400/10 bg-[#1B293C] p-5 sm:p-7">
+          <div className="mb-6 flex items-center gap-3">
             <UserCheck className="text-cyan-300" size={22} />
             <div>
               <h2 className="font-black text-white">
                 نماینده پروژه
               </h2>
               <p className="mt-1 text-xs text-slate-400">
-                نماینده فقط از بین حساب‌های مستقل با نقش نماینده پروژه انتخاب می‌شود.
+                اتصال حساب اختصاصی نماینده به این پروژه
               </p>
             </div>
           </div>
@@ -204,18 +183,20 @@ export default async function ProjectMembersPage({ params }) {
             </p>
           ) : !projectRepresentative ? (
             <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-200">
-              برای این پروژه رکورد نماینده فعال پیدا نشد. ابتدا باید رکورد نماینده پروژه در سامانه ثبت شده باشد.
+              برای این پروژه رکورد نماینده فعال پیدا نشد.
             </p>
           ) : projectRepresentative.linked_profile_id ? (
-            <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4">
+            <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-5">
               <p className="text-xs text-emerald-300">
                 نماینده به این پروژه متصل است
               </p>
+
               <p className="mt-2 font-bold text-white">
                 {currentRepresentativeProfile.data?.full_name ||
                   projectRepresentative.full_name ||
                   "حساب نماینده"}
               </p>
+
               {projectRepresentative.position && (
                 <p className="mt-1 text-xs text-slate-400">
                   {projectRepresentative.position}
@@ -224,7 +205,7 @@ export default async function ProjectMembersPage({ params }) {
             </div>
           ) : representativeCandidates.length === 0 ? (
             <p className="rounded-xl border border-white/10 p-4 text-sm text-slate-400">
-              حساب مستقل فعال و قابل تخصیصی برای نمایندگی این پروژه وجود ندارد.
+              حساب مستقل فعال و قابل تخصیصی برای این پروژه وجود ندارد.
             </p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -249,6 +230,7 @@ export default async function ProjectMembersPage({ params }) {
                   <p className="font-bold text-white">
                     {candidate.full_name || "بدون نام"}
                   </p>
+
                   <p className="mt-1 text-xs text-cyan-300">
                     نقش سامانه: نماینده پروژه
                   </p>
@@ -257,7 +239,7 @@ export default async function ProjectMembersPage({ params }) {
                     type="submit"
                     className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 py-3 text-sm font-black text-[#071523] hover:bg-cyan-400"
                   >
-                    <UserPlus size={17} />
+                    <UserCheck size={17} />
                     اتصال به این پروژه
                   </button>
                 </form>
@@ -266,143 +248,124 @@ export default async function ProjectMembersPage({ params }) {
           )}
         </section>
 
-        <section className="mb-7 rounded-3xl border border-white/[0.08] bg-[#1B293C] p-5 sm:p-7">
-          <div className="mb-5 flex items-center gap-3">
-            <UserPlus className="text-cyan-300" size={22} />
+        {/* بخش سرپرست نگهبان پروژه */}
+        <section className="rounded-3xl border border-violet-400/10 bg-[#1B293C] p-5 sm:p-7">
+          <div className="mb-6 flex items-center gap-3">
+            <ShieldCheck className="text-violet-300" size={23} />
+
             <div>
               <h2 className="font-black text-white">
-                افزودن عضو هیئت‌مدیره
+                سرپرست نگهبان پروژه
               </h2>
               <p className="mt-1 text-xs text-slate-400">
-                اعضای هیئت‌مدیره طبق سازوکار فعلی از بین مدیران شیفت فعال انتخاب می‌شوند.
+                انتخاب سرپرست از میان نگهبانان ثبت‌شده و فعال
               </p>
             </div>
           </div>
 
-          {shiftManagersError ? (
-            <p className="rounded-xl bg-red-400/10 p-4 text-sm text-red-300">
-              دریافت فهرست مدیران شیفت با خطا مواجه شد.
-            </p>
-          ) : boardMemberCandidates.length === 0 ? (
-            <p className="rounded-xl border border-white/10 p-4 text-sm text-slate-400">
-              مدیر شیفت فعال دیگری برای افزودن به‌عنوان عضو هیئت‌مدیره وجود ندارد.
+          {guardsError || supervisorError ? (
+            <p className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
+              دریافت اطلاعات سرپرست یا فهرست نگهبانان با خطا مواجه شد.
             </p>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {boardMemberCandidates.map((candidate) => (
+            <>
+              {currentSupervisor ? (
+                <div className="mb-6 rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-5">
+                  <div className="flex items-center gap-2 text-xs text-emerald-300">
+                    <UserCheck size={17} />
+                    سرپرست فعلی پروژه
+                  </div>
+
+                  <p className="mt-3 font-black text-white">
+                    {currentSupervisor.guard?.full_name || "نام ثبت نشده"}
+                  </p>
+
+                  {currentSupervisor.guard?.personnel_code && (
+                    <p className="mt-2 text-xs text-slate-400">
+                      کد پرسنلی:{" "}
+                      {currentSupervisor.guard.personnel_code}
+                    </p>
+                  )}
+
+                  <p className="mt-2 text-[11px] text-slate-500">
+                    تاریخ شروع مسئولیت:{" "}
+                    {new Date(currentSupervisor.start_at).toLocaleDateString(
+                      "fa-IR"
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <div className="mb-6 rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4">
+                  <p className="text-sm text-amber-200">
+                    هنوز سرپرست نگهبانی برای این پروژه تعیین نشده است.
+                  </p>
+                </div>
+              )}
+
+              {!activeGuards || activeGuards.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 bg-[#101827] p-5 text-center">
+                  <UserRound
+                    size={28}
+                    className="mx-auto mb-3 text-slate-500"
+                  />
+                  <p className="font-bold text-slate-300">
+                    نگهبان فعالی برای انتخاب وجود ندارد.
+                  </p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    ابتدا باید اطلاعات نگهبانان در سامانه ثبت و فعال شود.
+                  </p>
+                </div>
+              ) : (
                 <form
-                  key={candidate.id}
-                  action={saveProjectMemberAction}
-                  className="rounded-2xl border border-white/[0.07] bg-[#101827] p-4"
+                  action={saveProjectGuardSupervisorAction}
+                  className="rounded-2xl border border-white/[0.07] bg-[#101827] p-4 sm:p-5"
                 >
                   <input type="hidden" name="project_id" value={id} />
-                  <input
-                    type="hidden"
-                    name="user_id"
-                    value={candidate.id}
-                  />
-                  <input
-                    type="hidden"
-                    name="member_role"
-                    value="board_member"
-                  />
 
-                  <p className="font-bold text-white">
-                    {candidate.full_name || "بدون نام"}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    نقش سامانه: مدیر شیفت
+                  <label
+                    htmlFor="guard_id"
+                    className="mb-3 block text-sm font-bold text-slate-200"
+                  >
+                    انتخاب نگهبان
+                  </label>
+
+                  <select
+                    id="guard_id"
+                    name="guard_id"
+                    required
+                    defaultValue={currentSupervisor?.guard_id || ""}
+                    className="w-full rounded-xl border border-white/10 bg-[#1B293C] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-400"
+                  >
+                    <option value="" disabled>
+                      یک نگهبان را انتخاب کنید
+                    </option>
+
+                    {activeGuards.map((guard) => (
+                      <option key={guard.id} value={guard.id}>
+                        {guard.full_name || "بدون نام"}
+                        {guard.personnel_code
+                          ? ` — کد ${guard.personnel_code}`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+
+                  <p className="mt-3 text-xs leading-6 text-slate-500">
+                    با ثبت انتخاب جدید، مسئولیت سرپرست قبلی خاتمه می‌یابد
+                    و سابقه آن حفظ می‌شود. در هر پروژه فقط یک سرپرست فعال
+                    خواهد بود.
                   </p>
 
                   <button
                     type="submit"
-                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 py-3 text-sm font-black text-[#071523] hover:bg-cyan-400"
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white transition hover:bg-violet-400"
                   >
-                    <UserPlus size={17} />
-                    افزودن به‌عنوان عضو هیئت‌مدیره
+                    <ShieldCheck size={18} />
+                    ثبت سرپرست پروژه
                   </button>
                 </form>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-3xl border border-white/[0.08] bg-[#1B293C] p-5 sm:p-7">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
-              <h2 className="font-black text-white">
-                اعضای ثبت‌شده
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                فهرست عضویت‌های فعال این پروژه
-              </p>
-            </div>
-
-            <span className="rounded-lg bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-300">
-              {(memberships || []).length} عضو فعال
-            </span>
-          </div>
-
-          {membershipsError ? (
-            <p className="rounded-xl bg-red-400/10 p-4 text-sm text-red-300">
-              دریافت اعضای پروژه با خطا مواجه شد.
-            </p>
-          ) : !memberships?.length ? (
-            <div className="rounded-xl border border-dashed border-white/10 p-8 text-center text-sm text-slate-400">
-              هنوز عضوی برای این پروژه ثبت نشده است.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {memberships.map((membership) => {
-                const member = profileMap.get(membership.user_id);
-
-                return (
-                  <div
-                    key={membership.user_id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/[0.07] bg-[#101827] p-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300">
-                        <UserCheck size={20} />
-                      </div>
-
-                      <div>
-                        <p className="font-bold text-white">
-                          {member?.full_name || "کاربر نامشخص"}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-400">
-                          {roleLabels[membership.member_role] ||
-                            membership.member_role}
-                        </p>
-                        <span className="mt-2 inline-block text-[10px] text-emerald-300">
-                          عضویت فعال
-                        </span>
-                      </div>
-                    </div>
-
-                    <form action={deactivateProjectMemberAction}>
-                      <input
-                        type="hidden"
-                        name="project_id"
-                        value={id}
-                      />
-                      <input
-                        type="hidden"
-                        name="user_id"
-                        value={membership.user_id}
-                      />
-                      <button
-                        type="submit"
-                        className="flex items-center gap-2 rounded-xl border border-red-400/20 bg-red-400/5 px-3 py-2.5 text-xs font-bold text-red-300 hover:bg-red-400/10"
-                      >
-                        <UserX size={15} />
-                        غیرفعال‌سازی
-                      </button>
-                    </form>
-                  </div>
-                );
-              })}
-            </div>
+              )}
+            </>
           )}
         </section>
 
