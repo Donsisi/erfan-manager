@@ -430,6 +430,20 @@ export default async function Dashboard() {
           </div>
         </section>
 
+        {/* سامانه تیکتینگ */}
+        <Link
+          href="/tickets"
+          className="group mb-8 flex items-center justify-between gap-4 rounded-2xl border border-red-400/20 bg-red-500/[0.07] p-5 transition hover:border-red-400/50 hover:bg-red-500/[0.12]"
+        >
+          <div>
+            <h3 className="font-black text-white">سامانه مدیریت تیکت‌ها</h3>
+            <p className="mt-2 text-xs leading-6 text-slate-400">
+              مشاهده درخواست‌های نمایندگان، پاسخ‌گویی و مدیریت وضعیت تیکت‌ها
+            </p>
+          </div>
+          <ArrowUpLeft size={20} className="shrink-0 text-cyan-400 transition group-hover:-translate-x-1" />
+        </Link>
+
         {/* گردش کار سازمان */}
         <section className="mb-8 rounded-2xl border border-white/[0.08] bg-[#1B293C] p-5 sm:p-7">
           <div className="mb-6 flex items-center justify-between gap-3">
