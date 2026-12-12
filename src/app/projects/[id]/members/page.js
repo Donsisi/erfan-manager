@@ -8,19 +8,39 @@ import {
   UserCheck,
   ShieldCheck,
   UserRound,
+  UserPlus,
+  History,
+  CalendarDays,
+  UserMinus,
 } from "lucide-react";
 
 import { createClient } from "../../../../lib/supabase/server";
 import {
   saveProjectMemberAction,
   saveProjectGuardSupervisorAction,
+  assignProjectGuardAction,
+  endProjectGuardAssignmentAction,
 } from "./actions";
 
 export const instant = false;
 
 export const metadata = {
-  title: "مدیریت نماینده و سرپرست پروژه | عرفان منیجر",
+  title: "مدیریت اعضا و نگهبانان پروژه | عرفان منیجر",
 };
+
+function formatDate(value) {
+  if (!value) return "—";
+
+  return new Date(value).toLocaleDateString("fa-IR");
+}
+
+function guardName(guard) {
+  return guard?.full_name || "نام ثبت نشده";
+}
+
+function assignmentTypeLabel(type) {
+  return type === "primary" ? "اصلی" : "موقت";
+}
 
 export default async function ProjectMembersPage({ params }) {
   await connection();
@@ -88,21 +108,24 @@ export default async function ProjectMembersPage({ params }) {
       .map((item) => item.linked_profile_id)
   );
 
-  const representativeCandidates = (representativeProfiles || []).filter(
+  const representativeCandidates = (
+    representativeProfiles || []
+  ).filter(
     (item) =>
       !linkedToOtherProjects.has(item.id) &&
       item.id !== projectRepresentative?.linked_profile_id
   );
 
-  const currentRepresentativeProfile = projectRepresentative?.linked_profile_id
-    ? await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .eq("id", projectRepresentative.linked_profile_id)
-        .maybeSingle()
-    : { data: null };
+  const currentRepresentativeProfile =
+    projectRepresentative?.linked_profile_id
+      ? await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .eq("id", projectRepresentative.linked_profile_id)
+          .maybeSingle()
+      : { data: null };
 
-  // فهرست تمام نگهبانان فعال
+  // فهرست نگهبانان فعال
   const {
     data: activeGuards,
     error: guardsError,
@@ -132,6 +155,53 @@ export default async function ProjectMembersPage({ params }) {
     .is("end_at", null)
     .maybeSingle();
 
+  // تخصیص‌های فعال نگهبانان پروژه
+  const {
+    data: activeAssignments,
+    error: activeAssignmentsError,
+  } = await supabase
+    .from("guard_assignments")
+    .select(`
+      id,
+      guard_id,
+      assignment_type,
+      start_at,
+      guard:guards!guard_assignments_guard_id_fkey (
+        id,
+        full_name,
+        personnel_code
+      )
+    `)
+    .eq("project_id", id)
+    .is("end_at", null)
+    .order("start_at", { ascending: false });
+
+  // سوابق خاتمه‌یافته تخصیص نگهبانان
+  const {
+    data: assignmentHistory,
+    error: assignmentHistoryError,
+  } = await supabase
+    .from("guard_assignments")
+    .select(`
+      id,
+      guard_id,
+      assignment_type,
+      start_at,
+      end_at,
+      guard:guards!guard_assignments_guard_id_fkey (
+        id,
+        full_name,
+        personnel_code
+      )
+    `)
+    .eq("project_id", id)
+    .not("end_at", "is", null)
+    .order("end_at", { ascending: false })
+    .limit(100);
+
+  const assignmentsError =
+    activeAssignmentsError || assignmentHistoryError;
+
   return (
     <main
       dir="rtl"
@@ -146,7 +216,7 @@ export default async function ProjectMembersPage({ params }) {
 
             <div>
               <h1 className="text-xl font-black text-white">
-                مدیریت نماینده و سرپرست پروژه
+                مدیریت اعضا و نگهبانان پروژه
               </h1>
               <p className="mt-1 text-xs text-slate-400">
                 {project.project_name}
@@ -216,11 +286,7 @@ export default async function ProjectMembersPage({ params }) {
                   className="rounded-2xl border border-white/[0.07] bg-[#101827] p-4"
                 >
                   <input type="hidden" name="project_id" value={id} />
-                  <input
-                    type="hidden"
-                    name="user_id"
-                    value={candidate.id}
-                  />
+                  <input type="hidden" name="user_id" value={candidate.id} />
                   <input
                     type="hidden"
                     name="member_role"
@@ -249,10 +315,9 @@ export default async function ProjectMembersPage({ params }) {
         </section>
 
         {/* بخش سرپرست نگهبان پروژه */}
-        <section className="rounded-3xl border border-violet-400/10 bg-[#1B293C] p-5 sm:p-7">
+        <section className="mb-6 rounded-3xl border border-violet-400/10 bg-[#1B293C] p-5 sm:p-7">
           <div className="mb-6 flex items-center gap-3">
             <ShieldCheck className="text-violet-300" size={23} />
-
             <div>
               <h2 className="font-black text-white">
                 سرپرست نگهبان پروژه
@@ -277,7 +342,7 @@ export default async function ProjectMembersPage({ params }) {
                   </div>
 
                   <p className="mt-3 font-black text-white">
-                    {currentSupervisor.guard?.full_name || "نام ثبت نشده"}
+                    {guardName(currentSupervisor.guard)}
                   </p>
 
                   {currentSupervisor.guard?.personnel_code && (
@@ -289,9 +354,7 @@ export default async function ProjectMembersPage({ params }) {
 
                   <p className="mt-2 text-[11px] text-slate-500">
                     تاریخ شروع مسئولیت:{" "}
-                    {new Date(currentSupervisor.start_at).toLocaleDateString(
-                      "fa-IR"
-                    )}
+                    {formatDate(currentSupervisor.start_at)}
                   </p>
                 </div>
               ) : (
@@ -323,14 +386,14 @@ export default async function ProjectMembersPage({ params }) {
                   <input type="hidden" name="project_id" value={id} />
 
                   <label
-                    htmlFor="guard_id"
+                    htmlFor="supervisor_guard_id"
                     className="mb-3 block text-sm font-bold text-slate-200"
                   >
                     انتخاب نگهبان
                   </label>
 
                   <select
-                    id="guard_id"
+                    id="supervisor_guard_id"
                     name="guard_id"
                     required
                     defaultValue={currentSupervisor?.guard_id || ""}
@@ -342,7 +405,7 @@ export default async function ProjectMembersPage({ params }) {
 
                     {activeGuards.map((guard) => (
                       <option key={guard.id} value={guard.id}>
-                        {guard.full_name || "بدون نام"}
+                        {guardName(guard)}
                         {guard.personnel_code
                           ? ` — کد ${guard.personnel_code}`
                           : ""}
@@ -365,6 +428,254 @@ export default async function ProjectMembersPage({ params }) {
                   </button>
                 </form>
               )}
+            </>
+          )}
+        </section>
+
+        {/* بخش تخصیص نگهبانان عادی پروژه */}
+        <section className="mb-6 rounded-3xl border border-emerald-400/10 bg-[#1B293C] p-5 sm:p-7">
+          <div className="mb-6 flex items-center gap-3">
+            <UserPlus className="text-emerald-300" size={23} />
+            <div>
+              <h2 className="font-black text-white">
+                تخصیص نگهبانان پروژه
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                افزودن نیروی اصلی یا موقت به پروژه
+              </p>
+            </div>
+          </div>
+
+          {guardsError || assignmentsError ? (
+            <div className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
+              دریافت اطلاعات نگهبانان یا سوابق تخصیص با خطا مواجه شد.
+              عملیات تخصیص تا رفع خطا در دسترس نیست.
+            </div>
+          ) : (
+            <>
+              {!activeGuards || activeGuards.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 bg-[#101827] p-5 text-center">
+                  <UserRound
+                    size={28}
+                    className="mx-auto mb-3 text-slate-500"
+                  />
+                  <p className="font-bold text-slate-300">
+                    نگهبان فعالی برای تخصیص وجود ندارد.
+                  </p>
+                </div>
+              ) : (
+                <form
+                  action={assignProjectGuardAction}
+                  className="mb-7 rounded-2xl border border-white/[0.07] bg-[#101827] p-4 sm:p-5"
+                >
+                  <input type="hidden" name="project_id" value={id} />
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="assignment_guard_id"
+                        className="mb-2 block text-sm font-bold text-slate-200"
+                      >
+                        انتخاب نگهبان
+                      </label>
+
+                      <select
+                        id="assignment_guard_id"
+                        name="guard_id"
+                        required
+                        defaultValue=""
+                        className="w-full rounded-xl border border-white/10 bg-[#1B293C] px-3 py-3 text-sm text-white outline-none focus:border-emerald-400"
+                      >
+                        <option value="" disabled>
+                          نام یا کد پرسنلی را انتخاب کنید
+                        </option>
+
+                        {activeGuards.map((guard) => (
+                          <option key={guard.id} value={guard.id}>
+                            {guardName(guard)}
+                            {guard.personnel_code
+                              ? ` — کد ${guard.personnel_code}`
+                              : ""}
+                          </option>
+                        ))}
+                      </select>
+
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        برای جست‌وجو، فهرست را باز کنید و نام یا کد را تایپ کنید.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="assignment_type"
+                        className="mb-2 block text-sm font-bold text-slate-200"
+                      >
+                        نوع تخصیص
+                      </label>
+
+                      <select
+                        id="assignment_type"
+                        name="assignment_type"
+                        required
+                        defaultValue="primary"
+                        className="w-full rounded-xl border border-white/10 bg-[#1B293C] px-3 py-3 text-sm text-white outline-none focus:border-emerald-400"
+                      >
+                        <option value="primary">
+                          نیروی اصلی
+                        </option>
+                        <option value="temporary">
+                          نیروی موقت
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 rounded-xl border border-amber-400/10 bg-amber-400/5 p-3 text-xs leading-6 text-amber-200">
+                    هر نگهبان فقط می‌تواند یک تخصیص اصلی فعال داشته باشد.
+                    تخصیص موقت مستقل است؛ اما تخصیص‌های موقت هم‌زمان
+                    برای یک نگهبان مجاز نیستند.
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-black text-[#071523] transition hover:bg-emerald-400"
+                  >
+                    <UserPlus size={18} />
+                    ثبت تخصیص نگهبان
+                  </button>
+                </form>
+              )}
+
+              {/* تخصیص‌های فعال */}
+              <div className="mb-7">
+                <div className="mb-4 flex items-center gap-2">
+                  <UserCheck className="text-emerald-300" size={19} />
+                  <h3 className="font-black text-white">
+                    نگهبانان فعال این پروژه
+                  </h3>
+                  <span className="rounded-full bg-emerald-400/10 px-2 py-1 text-xs text-emerald-300">
+                    {activeAssignments?.length || 0}
+                  </span>
+                </div>
+
+                {!activeAssignments || activeAssignments.length === 0 ? (
+                  <div className="rounded-2xl border border-white/10 bg-[#101827] p-5 text-center text-sm text-slate-400">
+                    هنوز نگهبانی به این پروژه تخصیص داده نشده است.
+                  </div>
+                ) : (
+                  <div className="grid gap-3">
+                    {activeAssignments.map((assignment) => (
+                      <div
+                        key={assignment.id}
+                        className="rounded-2xl border border-white/[0.07] bg-[#101827] p-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="font-bold text-white">
+                              {guardName(assignment.guard)}
+                            </p>
+
+                            {assignment.guard?.personnel_code && (
+                              <p className="mt-1 text-xs text-slate-400">
+                                کد پرسنلی:{" "}
+                                {assignment.guard.personnel_code}
+                              </p>
+                            )}
+
+                            <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                              <span
+                                className={`rounded-lg px-2 py-1 ${
+                                  assignment.assignment_type === "primary"
+                                    ? "bg-cyan-400/10 text-cyan-300"
+                                    : "bg-amber-400/10 text-amber-300"
+                                }`}
+                              >
+                                نیروی {assignmentTypeLabel(assignment.assignment_type)}
+                              </span>
+
+                              <span className="flex items-center gap-1">
+                                <CalendarDays size={13} />
+                                شروع: {formatDate(assignment.start_at)}
+                              </span>
+                            </div>
+                          </div>
+
+                          <form action={endProjectGuardAssignmentAction}>
+                            <input
+                              type="hidden"
+                              name="project_id"
+                              value={id}
+                            />
+                            <input
+                              type="hidden"
+                              name="assignment_id"
+                              value={assignment.id}
+                            />
+
+                            <button
+                              type="submit"
+                              className="flex items-center gap-2 rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-xs font-bold text-red-300 transition hover:bg-red-400/20"
+                            >
+                              <UserMinus size={15} />
+                              خاتمه تخصیص
+                            </button>
+                          </form>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* تاریخچه تخصیص‌ها */}
+              <div>
+                <div className="mb-4 flex items-center gap-2">
+                  <History className="text-slate-300" size={19} />
+                  <h3 className="font-black text-white">
+                    سوابق تخصیص نگهبانان
+                  </h3>
+                  <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-slate-300">
+                    {assignmentHistory?.length || 0}
+                  </span>
+                </div>
+
+                {!assignmentHistory || assignmentHistory.length === 0 ? (
+                  <div className="rounded-2xl border border-white/10 bg-[#101827] p-5 text-center text-sm text-slate-500">
+                    سابقه خاتمه‌یافته‌ای برای این پروژه ثبت نشده است.
+                  </div>
+                ) : (
+                  <div className="grid gap-3">
+                    {assignmentHistory.map((assignment) => (
+                      <div
+                        key={assignment.id}
+                        className="rounded-2xl border border-white/[0.07] bg-[#101827] p-4"
+                      >
+                        <p className="font-bold text-slate-200">
+                          {guardName(assignment.guard)}
+                        </p>
+
+                        {assignment.guard?.personnel_code && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            کد پرسنلی: {assignment.guard.personnel_code}
+                          </p>
+                        )}
+
+                        <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-400">
+                          <span>
+                            نوع: {assignmentTypeLabel(assignment.assignment_type)}
+                          </span>
+                          <span>
+                            شروع: {formatDate(assignment.start_at)}
+                          </span>
+                          <span>
+                            پایان: {formatDate(assignment.end_at)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </>
           )}
         </section>
