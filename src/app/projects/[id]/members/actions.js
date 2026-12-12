@@ -1,3 +1,4 @@
+
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -43,6 +44,32 @@ function revalidateProjectPaths(projectId) {
   revalidatePath("/projects");
   revalidatePath(`/projects/${projectId}/members`);
   revalidatePath("/dashboard");
+}
+
+async function ensureProject(supabase, projectId) {
+  const { data: project, error } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("id", projectId)
+    .maybeSingle();
+
+  if (error || !project) {
+    throw new Error("پروژه موردنظر پیدا نشد.");
+  }
+
+  return project;
+}
+
+function getAssignmentErrorMessage(error) {
+  if (error?.code === "23P01" || error?.code === "23505") {
+    return "این نگهبان با یک تخصیص فعال از همین نوع تداخل دارد. ابتدا تخصیص قبلی را بررسی کنید.";
+  }
+
+  if (error?.code === "23503") {
+    return "پروژه یا نگهبان انتخاب‌شده معتبر نیست.";
+  }
+
+  return "عملیات تخصیص نگهبان انجام نشد. لطفاً دوباره تلاش کنید.";
 }
 
 export async function saveProjectMemberAction(formData) {
@@ -165,6 +192,8 @@ export async function saveProjectGuardSupervisorAction(formData) {
     throw new Error("شناسه نگهبان معتبر نیست.");
   }
 
+  await ensureProject(supabase, projectId);
+
   const { data: guard, error: guardError } = await supabase
     .from("guards")
     .select("id")
@@ -213,6 +242,121 @@ export async function saveProjectGuardSupervisorAction(formData) {
     description: "سرپرست نگهبان پروژه ثبت یا جایگزین شد.",
     entityType: "project_guard_supervisor",
     entityId: assignmentId,
+  });
+
+  revalidateProjectPaths(projectId);
+  redirect(`/projects/${projectId}/members`);
+}
+
+/**
+ * تخصیص نگهبان به پروژه به‌صورت اصلی یا موقت.
+ */
+export async function assignProjectGuardAction(formData) {
+  const supabase = await createClient();
+  const user = await requireCEO(supabase);
+
+  const projectId = getProjectId(formData);
+  const guardId = String(formData.get("guard_id") || "").trim();
+  const assignmentType = String(
+    formData.get("assignment_type") || ""
+  ).trim();
+
+  if (!UUID_REGEX.test(guardId)) {
+    throw new Error("شناسه نگهبان معتبر نیست.");
+  }
+
+  if (!["primary", "temporary"].includes(assignmentType)) {
+    throw new Error("نوع تخصیص معتبر نیست.");
+  }
+
+  await ensureProject(supabase, projectId);
+
+  const { data: guard, error: guardError } = await supabase
+    .from("guards")
+    .select("id")
+    .eq("id", guardId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (guardError || !guard) {
+    throw new Error("فقط نگهبان فعال قابل تخصیص است.");
+  }
+
+  const { data: assignment, error: insertError } = await supabase
+    .from("guard_assignments")
+    .insert({
+      guard_id: guardId,
+      project_id: projectId,
+      assignment_type: assignmentType,
+      assigned_by: user.id,
+    })
+    .select("id")
+    .single();
+
+  if (insertError || !assignment) {
+    throw new Error(getAssignmentErrorMessage(insertError));
+  }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_guard_assigned",
+    description:
+      assignmentType === "primary"
+        ? "نگهبان به‌عنوان نیروی اصلی پروژه تخصیص داده شد."
+        : "نگهبان به‌صورت موقت به پروژه تخصیص داده شد.",
+    entityType: "guard_assignment",
+    entityId: assignment.id,
+  });
+
+  revalidateProjectPaths(projectId);
+  redirect(`/projects/${projectId}/members`);
+}
+
+/**
+ * خاتمه تخصیص فعال نگهبان و حفظ سابقه آن.
+ */
+export async function endProjectGuardAssignmentAction(formData) {
+  const supabase = await createClient();
+  const user = await requireCEO(supabase);
+
+  const projectId = getProjectId(formData);
+  const assignmentId = String(
+    formData.get("assignment_id") || ""
+  ).trim();
+
+  if (!UUID_REGEX.test(assignmentId)) {
+    throw new Error("شناسه تخصیص معتبر نیست.");
+  }
+
+  await ensureProject(supabase, projectId);
+
+  const { data: endedAssignment, error: updateError } = await supabase
+    .from("guard_assignments")
+    .update({
+      end_at: new Date().toISOString(),
+    })
+    .eq("id", assignmentId)
+    .eq("project_id", projectId)
+    .is("end_at", null)
+    .select("id, guard_id, assignment_type")
+    .maybeSingle();
+
+  if (updateError) {
+    throw new Error("خاتمه تخصیص نگهبان انجام نشد.");
+  }
+
+  if (!endedAssignment) {
+    throw new Error(
+      "تخصیص فعال موردنظر پیدا نشد یا قبلاً خاتمه یافته است."
+    );
+  }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_guard_assignment_ended",
+    description: "تخصیص نگهبان به پروژه خاتمه یافت.",
+    entityType: "guard_assignment",
+    entityId: endedAssignment.id,
   });
 
   revalidateProjectPaths(projectId);

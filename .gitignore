@@ -48,3 +48,10 @@ node_modules/
 
 app-backup/
 backups/
+
+# Local guard import data (never commit)
+import_erfan_guards.py
+لیست حقیقی نگهبانان عرفان.csv
+
+# Local backup files
+*.js.bak
