@@ -18,6 +18,7 @@ import { createClient } from "../../../../lib/supabase/server";
 import {
   saveProjectMemberAction,
   saveProjectGuardSupervisorAction,
+  createProjectGuardSupervisorAccountAction,
   assignProjectGuardAction,
   endProjectGuardAssignmentAction,
 } from "./actions";
@@ -67,7 +68,7 @@ export default async function ProjectMembersPage({ params }) {
 
   const { data: project, error: projectError } = await supabase
     .from("projects")
-    .select("id, project_name, client_name")
+    .select("id, project_name, client_name, project_slug")
     .eq("id", id)
     .single();
 
@@ -154,6 +155,17 @@ export default async function ProjectMembersPage({ params }) {
     .eq("project_id", id)
     .is("end_at", null)
     .maybeSingle();
+
+  // وضعیت حساب مستقل سرپرستی پروژه
+  const {
+    data: supervisorAccount,
+    error: supervisorAccountError,
+  } = await supabase
+    .from("guard_supervisor_accounts")
+    .select("profile_id")
+    .eq("project_id", id)
+    .maybeSingle();
+
 
   // تخصیص‌های فعال نگهبانان پروژه
   const {
@@ -364,6 +376,45 @@ export default async function ProjectMembersPage({ params }) {
                   </p>
                 </div>
               )}
+
+              <div className="mb-6 rounded-2xl border border-violet-400/20 bg-[#101827] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="font-bold text-white">حساب مستقل سرپرستی پروژه</p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      شناسه پروژه: {project.project_slug || "ثبت نشده"}
+                    </p>
+                  </div>
+                  {supervisorAccountError ? (
+                    <p className="text-sm text-red-300">خطا در دریافت وضعیت حساب سرپرستی</p>
+                  ) : supervisorAccount ? (
+                    <span className="rounded-lg bg-emerald-400/10 px-3 py-2 text-sm font-bold text-emerald-300">
+                      حساب ساخته شده است
+                    </span>
+                  ) : (
+                    <form action={createProjectGuardSupervisorAccountAction}>
+                      <input type="hidden" name="project_id" value={id} />
+                      <button
+                        type="submit"
+                        disabled={!project.project_slug}
+                        className="rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white hover:bg-violet-400 disabled:opacity-40"
+                      >
+                        ساخت حساب سرپرستی
+                      </button>
+                    </form>
+                  )}
+                </div>
+                {!project.project_slug && (
+                  <p className="mt-3 text-xs text-amber-300">
+                    برای این پروژه شناسه لاتین ثبت نشده است.
+                  </p>
+                )}
+                {supervisorAccount && (
+                  <p className="mt-3 text-xs text-slate-400">
+                    حساب به پروژه متصل است و با تغییر سرپرست حفظ می‌شود.
+                  </p>
+                )}
+              </div>
 
               {!activeGuards || activeGuards.length === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-[#101827] p-5 text-center">

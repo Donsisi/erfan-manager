@@ -4,6 +4,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "../../../../lib/supabase/server";
+import { createAdminClient } from "../../../../lib/supabase/admin";
+import { PASSWORD_SUFFIX } from "../../../../lib/auth/password-config";
 import { logActivity } from "../../../../lib/activity-log";
 
 const UUID_REGEX =
@@ -401,6 +403,130 @@ export async function deactivateProjectMemberAction(formData) {
     action: "project_member_deactivated",
     description: "عضویت قدیمی عضو پروژه غیرفعال شد.",
     entityType: "project_member",
+  });
+
+  revalidateProjectPaths(projectId);
+  redirect(`/projects/${projectId}/members`);
+}
+
+/**
+ * ساخت حساب مستقل سرپرستی برای پروژه.
+ * حساب به پروژه تعلق دارد و با تغییر سرپرست حفظ می‌شود.
+ */
+export async function createProjectGuardSupervisorAccountAction(formData) {
+  const supabase = await createClient();
+  const user = await requireCEO(supabase);
+  const projectId = getProjectId(formData);
+
+  const { data: project, error: projectError } = await supabase
+    .from("projects")
+    .select("id, project_name, project_slug")
+    .eq("id", projectId)
+    .maybeSingle();
+
+  if (projectError || !project) {
+    throw new Error("پروژه موردنظر پیدا نشد.");
+  }
+
+  const slug = String(project.project_slug || "").trim();
+
+  if (!/^[a-z0-9]+([.-][a-z0-9]+)*$/.test(slug)) {
+    throw new Error("شناسه لاتین پروژه معتبر نیست.");
+  }
+
+  const username = `sup.${slug}`;
+  const email = `${username}@erfan.local`;
+  const password = `${slug}${PASSWORD_SUFFIX}`;
+  const admin = createAdminClient();
+
+  const { data: existingAccount, error: accountCheckError } = await admin
+    .from("guard_supervisor_accounts")
+    .select("profile_id")
+    .eq("project_id", projectId)
+    .maybeSingle();
+
+  if (accountCheckError) {
+    throw new Error("بررسی حساب سرپرستی پروژه ناموفق بود.");
+  }
+
+  if (existingAccount) {
+    throw new Error("برای این پروژه قبلاً حساب سرپرستی ساخته شده است.");
+  }
+
+  const { data: existingProfile, error: profileCheckError } = await admin
+    .from("profiles")
+    .select("id")
+    .ilike("username", username)
+    .maybeSingle();
+
+  if (profileCheckError) {
+    throw new Error("بررسی نام کاربری ناموفق بود.");
+  }
+
+  if (existingProfile) {
+    throw new Error("این نام کاربری قبلاً استفاده شده است.");
+  }
+
+  const { data: authData, error: authError } =
+    await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        full_name: `سرپرست پروژه ${project.project_name}`,
+      },
+    });
+
+  if (authError || !authData.user) {
+    throw new Error("ساخت حساب ورود سرپرست ناموفق بود.");
+  }
+
+  const authUserId = authData.user.id;
+
+  const { error: insertProfileError } = await admin
+    .from("profiles")
+    .insert({
+      id: authUserId,
+      username,
+      full_name: `سرپرست پروژه ${project.project_name}`,
+      role: "guard_supervisor",
+      is_active: true,
+    });
+
+  if (insertProfileError) {
+    await admin.auth.admin.deleteUser(authUserId);
+    throw new Error("ثبت پروفایل سرپرست ناموفق بود.");
+  }
+
+  const { error: insertAccountError } = await admin
+    .from("guard_supervisor_accounts")
+    .insert({
+      profile_id: authUserId,
+      project_id: projectId,
+    });
+
+  if (insertAccountError) {
+    const { error: profileRollbackError } = await admin
+      .from("profiles")
+      .delete()
+      .eq("id", authUserId);
+
+    if (profileRollbackError) {
+      throw new Error(
+        "ثبت اتصال پروژه ناموفق بود و حذف پروفایل نیز انجام نشد؛ حساب نیازمند بررسی مدیر سیستم است."
+      );
+    }
+
+    await admin.auth.admin.deleteUser(authUserId);
+    throw new Error("اتصال حساب سرپرستی به پروژه ناموفق بود.");
+  }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_guard_supervisor_account_created",
+    description: "حساب مستقل سرپرستی پروژه ساخته شد.",
+    entityType: "guard_supervisor_account",
+    entityId: authUserId,
   });
 
   revalidateProjectPaths(projectId);
