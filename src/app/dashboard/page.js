@@ -19,6 +19,7 @@ import {
   Activity,
   Building2,
   FolderKanban,
+  ContactRound,
   ArrowUpLeft,
   Command,
   Clock3,
@@ -231,7 +232,7 @@ export default async function Dashboard() {
             </div>
 
             <span className="hidden rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[10px] text-slate-500 sm:block">
-              ۶ ماژول مدیریتی
+              ۷ ماژول مدیریتی
             </span>
           </div>
 
@@ -369,6 +370,33 @@ export default async function Dashboard() {
                   مشاهده سوابق
                 </span>
                 <ArrowUpLeft size={17} className="text-slate-500 group-hover:text-amber-300" />
+              </div>
+            </Link>
+
+            {/* ماژول هفتم: بانک اطلاعات نگهبانان */}
+            <Link
+              href="/guards"
+              className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#1B293C] p-5 transition duration-300 hover:-translate-y-1 hover:border-teal-400/40 hover:bg-[#20334b] sm:p-6"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-400">
+                  <ContactRound size={24} />
+                </div>
+                <span className="font-mono text-xs text-slate-600">۰۷</span>
+              </div>
+
+              <h3 className="mt-6 text-base font-black text-white">
+                بانک اطلاعات نگهبانان
+              </h3>
+              <p className="mt-3 text-xs leading-7 text-slate-400">
+                ثبت، ویرایش و مدیریت اطلاعات هویتی و وضعیت نگهبانان
+              </p>
+
+              <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4">
+                <span className="text-[11px] font-bold text-slate-400 group-hover:text-teal-300">
+                  ورود به بانک نگهبانان
+                </span>
+                <ArrowUpLeft size={17} className="text-slate-500 group-hover:text-teal-300" />
               </div>
             </Link>
 
