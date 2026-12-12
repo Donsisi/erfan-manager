@@ -23,6 +23,7 @@ import {
   ArrowUpLeft,
   Command,
   Clock3,
+  MessageSquareText,
 } from "lucide-react";
 
 const roleNames = {
@@ -214,6 +215,46 @@ export default async function Dashboard() {
             </div>
           </div>
         </section>
+
+        {/* مرکز رسیدگی به درخواست‌ها */}
+        <Link
+          href="/tickets"
+          className="group relative mb-9 block overflow-hidden rounded-3xl border border-cyan-400/30 bg-gradient-to-l from-[#16445a] via-[#18364f] to-[#1B293C] p-6 shadow-xl shadow-cyan-950/20 transition duration-300 hover:-translate-y-1 hover:border-cyan-300/60 hover:shadow-cyan-900/30 sm:p-8"
+        >
+          <div className="pointer-events-none absolute -left-12 -top-20 h-64 w-64 rounded-full border border-cyan-200/[0.08]" />
+          <div className="pointer-events-none absolute -left-4 -top-12 h-44 w-44 rounded-full border border-cyan-200/[0.08]" />
+
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200 shadow-lg shadow-cyan-950/20 sm:h-16 sm:w-16">
+                <MessageSquareText size={30} />
+              </div>
+
+              <div>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-[10px] font-bold text-cyan-200">
+                    مرکز عملیات سازمان
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    میز رسیدگی مدیرعامل
+                  </span>
+                </div>
+
+                <h2 className="text-xl font-black leading-relaxed text-white sm:text-2xl">
+                  درخواست‌ها و پیگیری مسائل پروژه‌ها
+                </h2>
+                <p className="mt-2 max-w-2xl text-xs leading-7 text-slate-300 sm:text-sm">
+                  درخواست‌های نمایندگان پروژه را مشاهده کنید، پاسخ دهید و روند رسیدگی و وضعیت هر درخواست را مدیریت کنید.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center justify-between gap-4 rounded-xl border border-cyan-200/20 bg-[#102b40]/70 px-5 py-3 text-sm font-bold text-white transition group-hover:bg-[#123b52] sm:justify-center">
+              <span>ورود به سامانه تیکتینگ</span>
+              <ArrowUpLeft size={19} className="text-cyan-200 transition group-hover:-translate-x-1" />
+            </div>
+          </div>
+        </Link>
 
         {/* پنج ماژول اصلی */}
         <section className="mb-8">
@@ -430,21 +471,7 @@ export default async function Dashboard() {
           </div>
         </section>
 
-        {/* سامانه تیکتینگ */}
-        <Link
-          href="/tickets"
-          className="group mb-8 flex items-center justify-between gap-4 rounded-2xl border border-red-400/20 bg-red-500/[0.07] p-5 transition hover:border-red-400/50 hover:bg-red-500/[0.12]"
-        >
-          <div>
-            <h3 className="font-black text-white">سامانه مدیریت تیکت‌ها</h3>
-            <p className="mt-2 text-xs leading-6 text-slate-400">
-              مشاهده درخواست‌های نمایندگان، پاسخ‌گویی و مدیریت وضعیت تیکت‌ها
-            </p>
-          </div>
-          <ArrowUpLeft size={20} className="shrink-0 text-cyan-400 transition group-hover:-translate-x-1" />
-        </Link>
-
-        {/* گردش کار سازمان */}
+{/* گردش کار سازمان */}
         <section className="mb-8 rounded-2xl border border-white/[0.08] bg-[#1B293C] p-5 sm:p-7">
           <div className="mb-6 flex items-center justify-between gap-3">
             <div>
