@@ -107,6 +107,13 @@ export default async function ProjectRepresentativeDashboard() {
           <div className="mt-5 border-t border-white/10 pt-4">
             <EnableNotifications />
           </div>
+
+          <Link
+            href="/dashboard/project-representative/tickets"
+            className="mt-4 block rounded-xl bg-cyan-600 p-3 text-center font-bold text-white hover:bg-cyan-700"
+          >
+            ورود به سامانه تیکتینگ و پیگیری درخواست‌ها
+          </Link>
         </header>
 
         {dataError && (
