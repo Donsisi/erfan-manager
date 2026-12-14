@@ -18,7 +18,8 @@ import { createClient } from "../../../../lib/supabase/server";
 import {
   saveProjectMemberAction,
   saveProjectGuardSupervisorAction,
-  createProjectGuardSupervisorAccountAction,
+  ensureProjectGuardSupervisorAccountAction,
+  endProjectGuardSupervisorAction,
   assignProjectGuardAction,
   endProjectGuardAssignmentAction,
 } from "./actions";
@@ -162,7 +163,7 @@ export default async function ProjectMembersPage({ params }) {
     error: supervisorAccountError,
   } = await supabase
     .from("guard_supervisor_accounts")
-    .select("profile_id")
+    .select("profile_id, guard_id")
     .eq("project_id", id)
     .maybeSingle();
 
@@ -335,7 +336,7 @@ export default async function ProjectMembersPage({ params }) {
                 سرپرست نگهبان پروژه
               </h2>
               <p className="mt-1 text-xs text-slate-400">
-                انتخاب سرپرست از میان نگهبانان ثبت‌شده و فعال
+                انتخاب سرپرست و مدیریت حساب اختصاصی پروژه
               </p>
             </div>
           </div>
@@ -359,14 +360,12 @@ export default async function ProjectMembersPage({ params }) {
 
                   {currentSupervisor.guard?.personnel_code && (
                     <p className="mt-2 text-xs text-slate-400">
-                      کد پرسنلی:{" "}
-                      {currentSupervisor.guard.personnel_code}
+                      کد پرسنلی: {currentSupervisor.guard.personnel_code}
                     </p>
                   )}
 
                   <p className="mt-2 text-[11px] text-slate-500">
-                    تاریخ شروع مسئولیت:{" "}
-                    {formatDate(currentSupervisor.start_at)}
+                    تاریخ شروع مسئولیت: {formatDate(currentSupervisor.start_at)}
                   </p>
                 </div>
               ) : (
@@ -380,40 +379,70 @@ export default async function ProjectMembersPage({ params }) {
               <div className="mb-6 rounded-2xl border border-violet-400/20 bg-[#101827] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <p className="font-bold text-white">حساب مستقل سرپرستی پروژه</p>
+                    <p className="font-bold text-white">
+                      حساب مستقل سرپرستی پروژه
+                    </p>
                     <p className="mt-1 text-xs text-slate-400">
                       شناسه پروژه: {project.project_slug || "ثبت نشده"}
                     </p>
+                    {project.project_slug && (
+                      <p className="mt-1 text-xs text-slate-500" dir="ltr">
+                        sup.{project.project_slug}
+                      </p>
+                    )}
                   </div>
+
                   {supervisorAccountError ? (
-                    <p className="text-sm text-red-300">خطا در دریافت وضعیت حساب سرپرستی</p>
-                  ) : supervisorAccount ? (
+                    <p className="text-sm text-red-300">
+                      خطا در دریافت وضعیت حساب سرپرستی
+                    </p>
+                  ) : !currentSupervisor ? (
+                    <span className="rounded-lg bg-amber-400/10 px-3 py-2 text-sm text-amber-300">
+                      بدون سرپرست فعال
+                    </span>
+                  ) : !project.project_slug ? (
+                    <span className="rounded-lg bg-amber-400/10 px-3 py-2 text-sm text-amber-300">
+                      شناسه پروژه ثبت نشده
+                    </span>
+                  ) : supervisorAccount?.guard_id === currentSupervisor.guard_id ? (
                     <span className="rounded-lg bg-emerald-400/10 px-3 py-2 text-sm font-bold text-emerald-300">
-                      حساب ساخته شده است
+                      حساب سرپرست فعال و متصل است
                     </span>
                   ) : (
-                    <form action={createProjectGuardSupervisorAccountAction}>
+                    <form action={ensureProjectGuardSupervisorAccountAction}>
                       <input type="hidden" name="project_id" value={id} />
                       <button
                         type="submit"
-                        disabled={!project.project_slug}
-                        className="rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white hover:bg-violet-400 disabled:opacity-40"
+                        className="rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white transition hover:bg-violet-400"
                       >
-                        ساخت حساب سرپرستی
+                        ایجاد یا بازیابی حساب
                       </button>
                     </form>
                   )}
                 </div>
+
                 {!project.project_slug && (
-                  <p className="mt-3 text-xs text-amber-300">
-                    برای این پروژه شناسه لاتین ثبت نشده است.
+                  <p className="mt-3 text-xs leading-6 text-amber-300">
+                    برای ساخت حساب، ابتدا باید شناسه لاتین یکتای پروژه ثبت شود.
                   </p>
                 )}
-                {supervisorAccount && (
-                  <p className="mt-3 text-xs text-slate-400">
-                    حساب به پروژه متصل است و با تغییر سرپرست حفظ می‌شود.
-                  </p>
-                )}
+
+                {currentSupervisor &&
+                  supervisorAccount &&
+                  supervisorAccount.guard_id !== currentSupervisor.guard_id && (
+                    <p className="mt-3 text-xs leading-6 text-amber-300">
+                      حساب موجود با سرپرست فعلی مطابقت ندارد. برای اصلاح اتصال،
+                      عملیات بازیابی حساب را اجرا کنید.
+                    </p>
+                  )}
+
+                {currentSupervisor &&
+                  supervisorAccount?.guard_id === currentSupervisor.guard_id && (
+                    <p className="mt-3 text-xs text-slate-400">
+                      نام کاربری این حساب با شناسه ثابت پروژه ساخته می‌شود و
+                      هنگام تغییر سرپرست، حساب به نگهبان جدید منتقل خواهد شد.
+                    </p>
+                  )}
               </div>
 
               {!activeGuards || activeGuards.length === 0 ? (
@@ -465,9 +494,9 @@ export default async function ProjectMembersPage({ params }) {
                   </select>
 
                   <p className="mt-3 text-xs leading-6 text-slate-500">
-                    با ثبت انتخاب جدید، مسئولیت سرپرست قبلی خاتمه می‌یابد
-                    و سابقه آن حفظ می‌شود. در هر پروژه فقط یک سرپرست فعال
-                    خواهد بود.
+                    با ثبت انتخاب جدید، مسئولیت سرپرست قبلی خاتمه می‌یابد،
+                    سابقه آن حفظ می‌شود و حساب اختصاصی پروژه به سرپرست جدید
+                    منتقل خواهد شد.
                   </p>
 
                   <button
@@ -481,6 +510,25 @@ export default async function ProjectMembersPage({ params }) {
               )}
             </>
           )}
+              {currentSupervisor && (
+                <form
+                  action={endProjectGuardSupervisorAction}
+                  className="mt-5 rounded-2xl border border-red-400/20 bg-red-400/5 p-4"
+                >
+                  <input type="hidden" name="project_id" value={id} />
+                  <p className="text-sm leading-6 text-red-200">
+                    با خاتمه مسئولیت، دسترسی حساب سرپرست فعلی نیز غیرفعال و
+                    اطلاعات حساب آن آرشیو می‌شود. سوابق مسئولیت حفظ خواهند شد.
+                  </p>
+                  <button
+                    type="submit"
+                    className="mt-4 w-full rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm font-black text-red-200 transition hover:bg-red-500/20"
+                  >
+                    خاتمه مسئولیت سرپرست فعلی
+                  </button>
+                </form>
+              )}
+
         </section>
 
         {/* بخش تخصیص نگهبانان عادی پروژه */}
