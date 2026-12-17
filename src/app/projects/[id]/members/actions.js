@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "../../../../lib/supabase/server";
+import { createAdminClient } from "../../../../lib/supabase/admin";
 import { logActivity } from "../../../../lib/activity-log";
 
 const UUID_REGEX =
@@ -181,6 +182,261 @@ export async function saveProjectMemberAction(formData) {
   redirect(`/projects/${projectId}/members`);
 }
 
+async function findAuthUserByEmail(admin, email) {
+  const target = email.toLowerCase();
+
+  for (let page = 1; page <= 20; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({
+      page,
+      perPage: 1000,
+    });
+
+    if (error) {
+      throw new Error("بررسی حساب‌های ورود انجام نشد.");
+    }
+
+    const users = data?.users || [];
+    const match = users.find(
+      (item) => String(item.email || "").toLowerCase() === target
+    );
+
+    if (match) return match;
+    if (users.length < 1000) return null;
+  }
+
+  throw new Error("تعداد حساب‌های ورود برای جست‌وجوی ایمن بیش از حد مجاز است.");
+}
+
+async function provisionProjectGuardSupervisorAccount(
+  supabase,
+  admin,
+  projectId,
+  guardId
+) {
+  const { data: project, error: projectError } = await admin
+    .from("projects")
+    .select("id, project_name, project_slug")
+    .eq("id", projectId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (projectError || !project) {
+    throw new Error("پروژه فعال برای ساخت حساب سرپرستی پیدا نشد.");
+  }
+
+  const slug = String(project.project_slug || "").trim();
+
+  if (!/^[a-z0-9]+([.-][a-z0-9]+)*$/.test(slug)) {
+    throw new Error("شناسه لاتین پروژه معتبر نیست؛ ابتدا شناسه پروژه را اصلاح کنید.");
+  }
+
+  const { data: assignment, error: assignmentError } = await admin
+    .from("project_guard_supervisors")
+    .select("id, guard_id")
+    .eq("project_id", projectId)
+    .eq("guard_id", guardId)
+    .lte("start_at", new Date().toISOString())
+    .is("end_at", null)
+    .maybeSingle();
+
+  if (assignmentError || !assignment) {
+    throw new Error("سرپرست انتخاب‌شده دیگر مسئول فعال این پروژه نیست.");
+  }
+
+  const { data: guard, error: guardError } = await admin
+    .from("guards")
+    .select("id, full_name, is_active")
+    .eq("id", guardId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (guardError || !guard) {
+    throw new Error("نگهبان فعال برای ساخت حساب پیدا نشد.");
+  }
+
+  const username = `sup.${slug}`;
+  const email = `${username}@erfan.local`;
+  const fullName = `سرپرست پروژه ${project.project_name}`;
+
+  const { data: existingAccount, error: accountError } = await admin
+    .from("guard_supervisor_accounts")
+    .select("profile_id, guard_id")
+    .eq("project_id", projectId)
+    .maybeSingle();
+
+  if (accountError) {
+    throw new Error("بررسی حساب فعلی سرپرستی انجام نشد.");
+  }
+
+  if (existingAccount?.guard_id === guardId) {
+    const { data: existingProfile, error: profileError } = await admin
+      .from("profiles")
+      .select("id, role, is_active")
+      .eq("id", existingAccount.profile_id)
+      .maybeSingle();
+
+    if (profileError) {
+      throw new Error("بررسی وضعیت پروفایل سرپرست انجام نشد.");
+    }
+
+    if (
+      existingProfile?.role === "guard_supervisor" &&
+      existingProfile.is_active
+    ) {
+      return existingProfile.id;
+    }
+  }
+
+  const { data: suffix, error: suffixError } = await admin.rpc(
+    "get_guard_supervisor_password_suffix",
+    { p_guard_id: guardId }
+  );
+
+  if (suffixError || typeof suffix !== "string" || !/^[a-z]+$/.test(suffix)) {
+    throw new Error("آوانویسی تأییدشده نام خانوادگی این نگهبان در دسترس نیست.");
+  }
+
+  const password = `${slug}135110${suffix}`;
+
+  const { data: preparationData, error: preparationError } =
+    await supabase.rpc("prepare_guard_supervisor_account_provisioning", {
+      p_project_id: projectId,
+      p_guard_id: guardId,
+    });
+
+  if (preparationError) {
+    throw new Error(
+      `آماده‌سازی حساب سرپرستی انجام نشد: ${preparationError.message}`
+    );
+  }
+
+  const preparation = Array.isArray(preparationData)
+    ? preparationData[0]
+    : preparationData;
+
+  if (!preparation || preparation.target_guard_id !== guardId) {
+    throw new Error("پاسخ آماده‌سازی انتقال حساب معتبر نیست.");
+  }
+
+  const { data: transfer, error: transferError } = await admin
+    .from("guard_supervisor_account_transfers")
+    .select("previous_profile_id, target_guard_id")
+    .eq("project_id", projectId)
+    .maybeSingle();
+
+  if (
+    transferError ||
+    !transfer ||
+    transfer.target_guard_id !== guardId
+  ) {
+    throw new Error("وضعیت انتقال حساب سرپرستی معتبر نیست.");
+  }
+
+  const previousProfileId =
+    preparation.previous_profile_id ||
+    transfer.previous_profile_id ||
+    null;
+
+  if (previousProfileId) {
+    const { data: oldUserData, error: oldUserError } =
+      await admin.auth.admin.getUserById(previousProfileId);
+
+    if (oldUserError) {
+      const status = oldUserError.status;
+      const code = oldUserError.code;
+
+      if (status !== 404 && code !== "user_not_found") {
+        throw new Error("بایگانی هویت ورود سرپرست قبلی انجام نشد.");
+      }
+    } else if (oldUserData?.user) {
+      const archivedEmail =
+        `archived.${previousProfileId.replace(/-/g, "")}@erfan.local`;
+
+      if (
+        String(oldUserData.user.email || "").toLowerCase() !==
+        archivedEmail.toLowerCase()
+      ) {
+        const { error: archiveError } =
+          await admin.auth.admin.updateUserById(previousProfileId, {
+            email: archivedEmail,
+            email_confirm: true,
+          });
+
+        if (archiveError) {
+          throw new Error("انتقال شناسه ورود سرپرست قبلی به بایگانی انجام نشد.");
+        }
+      }
+    }
+  }
+
+  let authUser = await findAuthUserByEmail(admin, email);
+
+  if (authUser && authUser.id === previousProfileId) {
+    throw new Error("هویت ورود قبلی هنوز از ایمیل پروژه جدا نشده است.");
+  }
+
+  if (authUser) {
+    const metadata = authUser.user_metadata || {};
+
+    if (metadata.guard_supervisor_project_id !== projectId) {
+      throw new Error(
+        "ایمیل ورود این پروژه قبلاً به هویت دیگری تعلق گرفته است؛ برای جلوگیری از تصاحب حساب، عملیات متوقف شد."
+      );
+    }
+
+    const { data: updatedUserData, error: updateUserError } =
+      await admin.auth.admin.updateUserById(authUser.id, {
+        password,
+        email_confirm: true,
+        user_metadata: {
+          ...metadata,
+          guard_supervisor_project_id: projectId,
+          guard_supervisor_guard_id: guardId,
+          full_name: fullName,
+        },
+      });
+
+    if (updateUserError || !updatedUserData?.user) {
+      throw new Error("به‌روزرسانی اطلاعات ورود سرپرست انجام نشد.");
+    }
+
+    authUser = updatedUserData.user;
+  } else {
+    const { data: createdUserData, error: createUserError } =
+      await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          full_name: fullName,
+          guard_supervisor_project_id: projectId,
+          guard_supervisor_guard_id: guardId,
+        },
+      });
+
+    if (createUserError || !createdUserData?.user) {
+      throw new Error("ساخت هویت ورود سرپرست انجام نشد.");
+    }
+
+    authUser = createdUserData.user;
+  }
+
+  const { data: completedProfileId, error: completionError } =
+    await admin.rpc("complete_guard_supervisor_account_provisioning", {
+      p_project_id: projectId,
+      p_guard_id: guardId,
+      p_profile_id: authUser.id,
+    });
+
+  if (completionError || completedProfileId !== authUser.id) {
+    throw new Error(
+      "هویت ورود ساخته شد اما اتصال نهایی پایگاه داده کامل نشد. حساب حذف نشده و برای بازیابی، همین عملیات را دوباره اجرا کنید."
+    );
+  }
+
+  return authUser.id;
+}
+
 export async function saveProjectGuardSupervisorAction(formData) {
   const supabase = await createClient();
   const user = await requireCEO(supabase);
@@ -210,16 +466,12 @@ export async function saveProjectGuardSupervisorAction(formData) {
       .from("project_guard_supervisors")
       .select("id, guard_id")
       .eq("project_id", projectId)
+      .lte("start_at", new Date().toISOString())
       .is("end_at", null)
       .maybeSingle();
 
   if (assignmentError) {
     throw new Error("بررسی سرپرست فعلی پروژه انجام نشد.");
-  }
-
-  if (currentAssignment?.guard_id === guardId) {
-    revalidateProjectPaths(projectId);
-    redirect(`/projects/${projectId}/members`);
   }
 
   const { data: assignmentId, error: rpcError } = await supabase.rpc(
@@ -236,10 +488,102 @@ export async function saveProjectGuardSupervisorAction(formData) {
     );
   }
 
+  const admin = createAdminClient();
+
+  let profileId;
+
+  try {
+    profileId = await provisionProjectGuardSupervisorAccount(
+      supabase,
+      admin,
+      projectId,
+      guardId
+    );
+  } catch (error) {
+    throw new Error(
+      `سرپرست ثبت شد، اما ساخت یا انتقال حساب کامل نشد. با انتخاب مجدد همین سرپرست می‌توانید عملیات را بازیابی کنید. جزئیات: ${error.message}`
+    );
+  }
+
+  if (currentAssignment?.guard_id !== guardId) {
+    await logActivity(supabase, {
+      userId: user.id,
+      action: "project_guard_supervisor_assigned",
+      description: "سرپرست نگهبان پروژه ثبت یا جایگزین شد.",
+      entityType: "project_guard_supervisor",
+      entityId: assignmentId,
+    });
+  }
+
   await logActivity(supabase, {
     userId: user.id,
-    action: "project_guard_supervisor_assigned",
-    description: "سرپرست نگهبان پروژه ثبت یا جایگزین شد.",
+    action: "project_guard_supervisor_account_provisioned",
+    description: "حساب سرپرستی پروژه به‌صورت خودکار ایجاد یا بازیابی شد.",
+    entityType: "guard_supervisor_account",
+    entityId: profileId,
+  });
+
+  revalidateProjectPaths(projectId);
+  redirect(`/projects/${projectId}/members`);
+}
+
+export async function ensureProjectGuardSupervisorAccountAction(formData) {
+  const supabase = await createClient();
+  const user = await requireCEO(supabase);
+  const projectId = getProjectId(formData);
+
+  const { data: assignment, error } = await supabase
+    .from("project_guard_supervisors")
+    .select("guard_id")
+    .eq("project_id", projectId)
+    .lte("start_at", new Date().toISOString())
+    .is("end_at", null)
+    .maybeSingle();
+
+  if (error || !assignment?.guard_id) {
+    throw new Error("برای این پروژه سرپرست فعال وجود ندارد.");
+  }
+
+  const admin = createAdminClient();
+  const profileId = await provisionProjectGuardSupervisorAccount(
+    supabase,
+    admin,
+    projectId,
+    assignment.guard_id
+  );
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_guard_supervisor_account_repaired",
+    description: "حساب سرپرستی پروژه بررسی یا بازیابی شد.",
+    entityType: "guard_supervisor_account",
+    entityId: profileId,
+  });
+
+  revalidateProjectPaths(projectId);
+  redirect(`/projects/${projectId}/members`);
+}
+
+export async function endProjectGuardSupervisorAction(formData) {
+  const supabase = await createClient();
+  const user = await requireCEO(supabase);
+  const projectId = getProjectId(formData);
+
+  const { data: assignmentId, error } = await supabase.rpc(
+    "end_project_guard_supervisor",
+    { p_project_id: projectId }
+  );
+
+  if (error || !assignmentId) {
+    throw new Error(
+      error?.message || "خاتمه مسئولیت سرپرست پروژه انجام نشد."
+    );
+  }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    action: "project_guard_supervisor_ended",
+    description: "مسئولیت سرپرست پروژه خاتمه یافت.",
     entityType: "project_guard_supervisor",
     entityId: assignmentId,
   });

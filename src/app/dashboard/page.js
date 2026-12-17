@@ -107,6 +107,10 @@ export default async function Dashboard() {
     redirect("/dashboard/inspector");
   }
 
+  if (profile.role === "guard_supervisor") {
+    redirect("/dashboard/guard-supervisor");
+  }
+
   if (profile.role === "project_representative") {
   redirect("/dashboard/project-representative");
 

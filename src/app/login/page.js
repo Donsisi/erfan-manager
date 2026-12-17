@@ -33,8 +33,13 @@ export default function Login() {
     try {
       const supabase = createClient();
 
+      const loginIdentifier = email.trim();
+      const loginEmail = loginIdentifier.includes("@")
+        ? loginIdentifier
+        : `${loginIdentifier}@erfan.local`;
+
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: loginEmail,
         password,
       });
 
@@ -169,7 +174,7 @@ export default function Login() {
                   htmlFor="email"
                   className="mb-2 block text-xs font-semibold text-slate-300"
                 >
-                  ایمیل سازمانی
+                  نام کاربری یا ایمیل سازمانی
                 </label>
 
                 <div
@@ -180,10 +185,10 @@ export default function Login() {
 
                   <input
                     id="email"
-                    type="email"
+                    type="text"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="example@domain.com"
+                    placeholder="sup.project-slug یا ایمیل سازمانی"
                     autoComplete="username"
                     required
                     dir="ltr"

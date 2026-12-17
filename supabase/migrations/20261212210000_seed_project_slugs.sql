@@ -1,0 +1,42 @@
+UPDATE public.projects AS p
+SET project_slug = v.project_slug
+FROM (VALUES
+('b49e8e77-43b6-42d2-88e1-1c5b28dd649c'::uuid,'ghalle-tejarat'),
+('9c75e97a-8f94-40bb-ab04-6f2fce4bfb20'::uuid,'tavan-omid-salamat'),
+('8fe1888f-0c1f-4c70-a54e-3fb1b8942a72'::uuid,'zarrin-payam'),
+('6ae08a5b-fbd2-430d-948a-2db0b5d0040e'::uuid,'silicate-gostar'),
+('ccaa4a01-f9eb-40d6-bdc1-ae70ab068bfb'::uuid,'omran-arian'),
+('80261249-89e9-4446-83f9-2e2b47b33b3c'::uuid,'nikan-goosht'),
+('a7e5e637-e883-4838-82ed-fe0de230858d'::uuid,'aran-bidgol'),
+('5271cccf-9e8d-4d25-8da6-e017c758c99f'::uuid,'arg-jahan-nama'),
+('517efe9f-a559-4097-be3c-5eff61707794'::uuid,'aftabgardoon1'),
+('ba0e7c36-0f36-44ab-9463-48722c42d22c'::uuid,'aghaghia1'),
+('e85f6a01-2fe9-4623-8738-4b9b45e4ab38'::uuid,'aghaghia2'),
+('d71e17d0-d997-4957-ab84-5b7c376bdd28'::uuid,'amin'),
+('ac943883-a6bb-409f-8286-625a0ff5fb6b'::uuid,'barook'),
+('032b585c-6694-4022-84eb-31fedc65b284'::uuid,'banafsheh3'),
+('c2602305-15d5-4659-9741-41131058aa15'::uuid,'persia'),
+('12e6bbfb-9925-4d61-80e1-d9851a548df8'::uuid,'pariano'),
+('64a536dd-0f5e-4c75-9f43-c214e23c0e91'::uuid,'royal'),
+('fe3ce7e4-487a-48bd-93b8-561b7839bf4f'::uuid,'sepehr-qaemieh'),
+('0973b628-d521-41fc-83d8-af1f8e7d45a5'::uuid,'atiq15'),
+('6f5b7b6c-7cb2-471c-87a7-bcd916047e6b'::uuid,'golestan'),
+('f33965ee-021b-48f6-9d7a-9c9277a00c27'::uuid,'lotus1'),
+('66e76267-6b5f-4642-af37-6a31a8025ea0'::uuid,'lotus2'),
+('23f0d88f-5596-4e17-9ab6-9a039a533b6f'::uuid,'nikan'),
+('82c266d0-46f6-4a54-827c-58e751310853'::uuid,'yasaman1'),
+('ae094664-00af-4f0a-9158-16a5a352db29'::uuid,'yasaman2'),
+('16cada85-ab94-4a9e-9fec-03a1bb818da9'::uuid,'bagh-pezeshkan'),
+('b712832f-cdb1-4132-a0d8-dedf9ca36489'::uuid,'koye-ostadan'),
+('4d13bbb4-8821-4ae4-b0b6-f4b7cb32053e'::uuid,'bonbast-golha'),
+('671d3d59-1d17-4f73-9e83-491b72477bb9'::uuid,'sepehr-u10'),
+('43f57388-7100-4637-b55c-0071c4aa9f3f'::uuid,'sepehr-u11'),
+('04b3343d-fc57-449d-b3e8-9892c66e2ab1'::uuid,'sepehr-u12'),
+('7d631779-5bef-49f9-af2b-87c27247a2bb'::uuid,'sepehr-u13'),
+('e7ef6f35-831f-40e7-83d8-9b72acbc2ee1'::uuid,'sepehr-u14'),
+('87ac3b71-1e86-4352-82ca-2dcdd84c1cbc'::uuid,'sepehr-u8'),
+('25dd75a7-85ee-4256-aed6-a83880352b7d'::uuid,'sepehr-u9'),
+('ac5d0e96-004f-41eb-b995-92e4ebd729b8'::uuid,'sepehr-setareh1')
+) AS v(id, project_slug)
+WHERE p.id = v.id
+AND p.project_slug IS DISTINCT FROM v.project_slug;
