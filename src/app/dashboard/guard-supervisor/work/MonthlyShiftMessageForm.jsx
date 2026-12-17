@@ -24,8 +24,8 @@ const years = Array.from({ length: 11 }, (_, i) =>
   String(1400 + i)
 );
 
-const emptyRow = () => ({
-  id: `${Date.now()}-${Math.random()}`,
+const emptyRow = (id) => ({
+  id,
   guard_id: "",
   month: "",
   year: "۱۴۰۵",
@@ -33,7 +33,7 @@ const emptyRow = () => ({
 });
 
 export default function MonthlyShiftMessageForm({ guards, status }) {
-  const [rows, setRows] = useState([emptyRow()]);
+  const [rows, setRows] = useState([emptyRow("initial-row")]);
 
   function updateRow(id, key, value) {
     setRows((current) =>
@@ -44,7 +44,7 @@ export default function MonthlyShiftMessageForm({ guards, status }) {
   }
 
   function addRow() {
-    setRows((current) => [...current, emptyRow()]);
+    setRows((current) => [...current, emptyRow(crypto.randomUUID())]);
   }
 
   function removeRow(id) {

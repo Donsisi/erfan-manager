@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 
 import { createClient } from "../../../../lib/supabase/server";
 import {
@@ -60,6 +61,8 @@ function formatDate(value) {
 }
 
 export default async function GuardWorkPage({ searchParams }) {
+  await connection();
+
   const params = await searchParams;
   const today = getTehranDate();
   const requestedMonth =
