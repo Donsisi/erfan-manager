@@ -220,6 +220,14 @@ export default async function Dashboard() {
           </div>
         </section>
 
+        <Link href="/dashboard/monthly-shift-messages" className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-emerald-400/20 bg-[#1B293C] p-5 transition hover:border-emerald-300/50">
+          <div>
+            <h2 className="font-black text-white">لیست‌های شیفت ماهانه نگهبانان</h2>
+            <p className="mt-2 text-xs text-slate-400">مشاهده پیام‌های ارسالی سرپرستان و دریافت خروجی Excel</p>
+          </div>
+          <span className="text-sm font-bold text-emerald-300">مشاهده ←</span>
+        </Link>
+
         {/* مرکز رسیدگی به درخواست‌ها */}
         <Link
           href="/tickets"

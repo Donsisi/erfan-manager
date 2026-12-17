@@ -2,19 +2,12 @@
 import { createClient } from "../../../../lib/supabase/server";
 import {
   saveGuardWorkEntryAction,
-  submitGuardWorkReportAction,
 } from "./actions";
 import JalaliDatePicker from "./JalaliDatePicker";
+import MonthlyShiftMessageForm from "./MonthlyShiftMessageForm";
 
 
 export const instant = false;
-
-const STATUS_LABELS = {
-  draft: "پیش‌نویس",
-  submitted: "ارسال‌شده",
-  approved: "تأییدشده",
-  returned: "بازگشت برای اصلاح",
-};
 
 const ATTENDANCE_LABELS = {
   present: "حاضر",
@@ -176,6 +169,21 @@ export default async function GuardWorkPage({ searchParams }) {
     (a.full_name || "").localeCompare(b.full_name || "", "fa")
   );
 
+  // فهرست مستقل پیام ماهانه؛ وابسته به بازه تاریخ ثبت روزانه نیست.
+  const { data: monthlyAssignments } = await supabase
+    .from("guard_assignments")
+    .select("guard_id, guards!guard_assignments_guard_id_fkey(id, full_name, is_active)")
+    .eq("project_id", projectId);
+
+  const monthlyGuardsMap = new Map();
+  for (const assignment of monthlyAssignments || []) {
+    const guard = assignment.guards;
+    if (guard?.id && guard.is_active) monthlyGuardsMap.set(guard.id, guard);
+  }
+  const monthlyGuards = Array.from(monthlyGuardsMap.values()).sort((a, b) =>
+    (a.full_name || "").localeCompare(b.full_name || "", "fa")
+  );
+
   let entries = [];
 
   if (report?.id) {
@@ -228,38 +236,6 @@ export default async function GuardWorkPage({ searchParams }) {
         </form>
       </section>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">وضعیت گزارش ماهانه</h2>
-
-          <span
-            className={`rounded-full px-3 py-1 text-sm ${
-              report?.status === "approved"
-                ? "bg-green-100 text-green-700"
-                : report?.status === "returned"
-                  ? "bg-amber-100 text-amber-800"
-                  : report?.status === "submitted"
-                    ? "bg-blue-100 text-blue-700"
-                    : "bg-gray-100 text-gray-700"
-            }`}
-          >
-            {report ? STATUS_LABELS[report.status] || report.status : "ایجاد نشده"}
-          </span>
-        </div>
-
-        <p className="text-sm text-gray-600">
-          دوره انتخاب‌شده: {formatDate(periodStart)} تا {formatDate(periodEnd)}
-        </p>
-
-        {report?.review_note && (
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
-            <p className="mb-1 text-sm font-bold text-amber-900">
-              یادداشت بررسی گزارش
-            </p>
-            <p className="text-sm text-amber-800">{report.review_note}</p>
-          </div>
-        )}
-      </section>
 
       {editable && (
         <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -460,33 +436,7 @@ export default async function GuardWorkPage({ searchParams }) {
         )}
       </section>
 
-      {editable && report?.id && (
-        <section className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-          <h2 className="mb-2 font-bold text-blue-900">
-            ارسال گزارش برای بررسی سرپرست شیفت
-          </h2>
-          <p className="mb-4 text-sm text-blue-800">
-            پس از ارسال، گزارش برای مدیرعامل و سرپرست شیفت قابل مشاهده می‌شود. بررسی عادی با سرپرست شیفت است و پس از تأیید، گزارش برای حسابدار ارسال می‌شود. تا زمان بازگشت گزارش برای اصلاح، امکان ویرایش وجود ندارد.
-          </p>
-
-          <form action={submitGuardWorkReportAction}>
-            <input type="hidden" name="report_id" value={report.id} />
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-green-700 px-5 py-3 font-medium text-white hover:bg-green-800"
-            >
-              ارسال گزارش ماهانه
-            </button>
-          </form>
-        </section>
-      )}
-
-      {!editable && (
-        <section className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-          این گزارش در وضعیت «{STATUS_LABELS[report.status] || report.status}» است
-          و در حال حاضر امکان ویرایش آن وجود ندارد.
-        </section>
-      )}
+      <MonthlyShiftMessageForm guards={guards} status={params?.monthly} />
     </main>
   );
 }
