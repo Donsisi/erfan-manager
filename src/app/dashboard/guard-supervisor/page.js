@@ -191,6 +191,23 @@ export default async function GuardSupervisorDashboard() {
               )}
             </section>
 
+            <a
+              href="/dashboard/guard-supervisor/work"
+              className="block rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-5 transition hover:bg-emerald-400/20"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-black text-emerald-300">
+                    ثبت کارکرد نگهبانان
+                  </h2>
+                  <p className="mt-2 text-sm text-slate-300">
+                    ثبت روزانه و ارسال گزارش ماهانه برای بررسی و تأیید
+                  </p>
+                </div>
+                <span className="text-2xl text-emerald-300">←</span>
+              </div>
+            </a>
+
             <section className="rounded-2xl border border-white/10 bg-[#1B293C] p-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-bold">نگهبانان قابل مشاهده</h2>
