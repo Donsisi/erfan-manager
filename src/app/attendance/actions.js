@@ -71,8 +71,8 @@ export async function checkInAction() {
   await logActivity(supabase, {
     userId: user.id,
     action: "attendance_check_in",
-    description: `ورود ${profile.full_name} ثبت شد.`,
-    entityType: "attendance_record",
+    description: `${profile.full_name} ورود خود را ثبت کرد.`,
+    entityType: "attendance",
     entityId: record.id,
   });
 
@@ -113,9 +113,9 @@ export async function checkOutAction() {
   await logActivity(supabase, {
     userId: user.id,
     action: "attendance_check_out",
-    description: `خروج ${profile.full_name} ثبت شد.`,
-    entityType: "attendance_record",
-    entityId: updatedRecord.id,
+    description: `${profile.full_name} خروج خود را ثبت کرد.`,
+    entityType: "attendance",
+    entityId: openRecord.id,
   });
 
   revalidatePath("/attendance");

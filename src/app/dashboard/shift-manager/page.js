@@ -236,6 +236,16 @@ export default async function ShiftManagerPage({ searchParams }) {
           </Link>
         </section>
 
+        <section className="rounded-2xl border border-cyan-400/20 bg-[#1B293C] p-5">
+          <Link href="/dashboard/monthly-shift-messages" className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="font-black text-white">لیست‌های شیفت ماهانه نگهبانان</h2>
+              <p className="mt-2 text-xs text-slate-400">مشاهده پیام‌های سرپرستان و دریافت خروجی Excel</p>
+            </div>
+            <span className="text-sm font-bold text-cyan-300">مشاهده ←</span>
+          </Link>
+        </section>
+
         {params?.sent && (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-300">
             <CheckCircle2 size={19} />
