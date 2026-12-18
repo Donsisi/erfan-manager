@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 export const instant = false;
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -11,6 +12,7 @@ import {
 
 
 export default async function GuardsPage({ searchParams }) {
+  await connection();
   const params = await searchParams;
   const query = String(params?.q || "").trim().toLowerCase();
 

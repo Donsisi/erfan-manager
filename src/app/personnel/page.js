@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 
 import { redirect } from "next/navigation";
 import { createClient } from "../../lib/supabase/server";
@@ -21,6 +22,7 @@ function formatDate(value) {
 }
 
 export default async function PersonnelPage() {
+  await connection();
   const supabase = await createClient();
 
   const {

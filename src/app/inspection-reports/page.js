@@ -1,4 +1,5 @@
 
+import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "../../lib/supabase/server";
@@ -24,6 +25,8 @@ function formatDate(value) {
 }
 
 export default async function InspectionReportsPage() {
+  await connection();
+
   const supabase = await createClient();
 
   const {
@@ -49,19 +52,23 @@ export default async function InspectionReportsPage() {
   let representativeProjectIds = [];
 
   if (!isCEO && !isInspector) {
-    const { data: representatives, error: representativesError } =
-      await supabase
-        .from("project_representatives")
-        .select("project_id")
-        .eq("linked_profile_id", user.id)
-        .eq("is_active", true);
+    const {
+      data: representatives,
+      error: representativesError,
+    } = await supabase
+      .from("project_representatives")
+      .select("project_id")
+      .eq("linked_profile_id", user.id)
+      .eq("is_active", true);
 
     if (representativesError) {
       throw new Error("دریافت پروژه‌های نماینده با خطا مواجه شد.");
     }
 
     representativeProjectIds = [
-      ...new Set((representatives || []).map((item) => item.project_id)),
+      ...new Set(
+        (representatives || []).map((item) => item.project_id)
+      ),
     ];
 
     isRepresentative = representativeProjectIds.length > 0;
@@ -89,10 +96,16 @@ export default async function InspectionReportsPage() {
     .order("created_at", { ascending: false });
 
   if (isRepresentative) {
-    reportsQuery = reportsQuery.in("project_id", representativeProjectIds);
+    reportsQuery = reportsQuery.in(
+      "project_id",
+      representativeProjectIds
+    );
   }
 
-  const { data: reports, error: reportsError } = await reportsQuery;
+  const {
+    data: reports,
+    error: reportsError,
+  } = await reportsQuery;
 
   let patrols = [];
   let patrolsError = null;

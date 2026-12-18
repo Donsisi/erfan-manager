@@ -44,7 +44,7 @@ export default async function ClerkDashboard() {
           </p>
 
           <p className="mt-2 text-xs text-slate-500">
-            سامانه مدیریت مؤسسه رهبران
+            سامانه مدیریت مؤسسه عرفان
           </p>
         </header>
 
