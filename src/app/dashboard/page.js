@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 
 const roleNames = {
+  admin: "ادمین سامانه",
   ceo: "مدیرعامل",
   inspector: "بازرس",
   administrator: "کارپرداز",
@@ -87,6 +88,10 @@ export default async function Dashboard() {
   }
 
   // مسیر اختصاصی هر نقش سازمانی
+  if (profile.role === "admin") {
+    redirect("/dashboard/admin");
+  }
+
   if (profile.role === "administrator") {
     redirect("/dashboard/administrator");
   }
