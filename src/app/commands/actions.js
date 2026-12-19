@@ -1,4 +1,3 @@
-
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
@@ -24,7 +23,11 @@ export async function createCommand(formData) {
     .eq("id", user.id)
     .single();
 
-  if (!profile || profile.role !== "ceo" || !profile.is_active) {
+  if (
+    !profile ||
+    !["ceo", "admin"].includes(profile.role) ||
+    !profile.is_active
+  ) {
     redirect("/commands?error=unauthorized");
   }
 

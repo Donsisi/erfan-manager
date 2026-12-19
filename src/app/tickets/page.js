@@ -9,6 +9,7 @@ export default async function TicketsPage() {
   await connection();
 
   const supabase = await createClient();
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -23,7 +24,9 @@ export default async function TicketsPage() {
 
   if (!profile || !profile.is_active) redirect("/login");
 
-  if (profile.role !== "ceo") redirect("/dashboard");
+  if (!["ceo", "admin"].includes(profile.role)) {
+    redirect(profile.role === "ceo" ? "/dashboard" : "/dashboard/admin");
+  }
 
   return <TicketsManager />;
 }
