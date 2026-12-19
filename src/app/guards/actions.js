@@ -1,10 +1,11 @@
+
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
 import { createAdminClient } from "../../lib/supabase/admin";
 
-async function requireCEO() {
+async function requireManagementAccess() {
   const supabase = await createClient();
 
   const {
@@ -25,13 +26,16 @@ async function requireCEO() {
   if (
     error ||
     !profile ||
-    profile.role !== "ceo" ||
+    !["ceo", "admin"].includes(profile.role) ||
     profile.is_active !== true
   ) {
     throw new Error("اجازه انجام این عملیات را ندارید.");
   }
 
-  return createAdminClient();
+  return {
+    role: profile.role,
+    admin: createAdminClient(),
+  };
 }
 
 function readText(formData, field, label, maxLength, required = false) {
@@ -48,37 +52,34 @@ function readText(formData, field, label, maxLength, required = false) {
   return value || null;
 }
 
-function readGuardData(formData) {
-  const fullName = readText(formData, "full_name", "نام و نام خانوادگی", 120, true);
-
-  const personnelCode = readText(
-    formData,
-    "personnel_code",
-    "کد پرسنلی",
-    50
-  );
-
-  const fatherName = readText(formData, "father_name", "نام پدر", 120);
-  const phone = readText(formData, "phone", "تلفن همراه", 30);
-  const phone2 = readText(formData, "phone2", "تلفن دوم", 30);
-  const workplace = readText(formData, "workplace", "محل خدمت", 150);
-  const branch = readText(formData, "branch", "فرعی", 100);
-  const notes = readText(formData, "notes", "توضیحات", 2000);
-  const nationalId = readText(formData, "national_id", "کد ملی", 20);
-
-  return {
-    guard: {
-      full_name: fullName,
-      personnel_code: personnelCode,
-      father_name: fatherName,
-      phone,
-      phone2,
-      workplace,
-      branch,
-      notes,
-    },
-    nationalId,
+function readGuardData(formData, includeNationalId) {
+  const guard = {
+    full_name: readText(
+      formData,
+      "full_name",
+      "نام و نام خانوادگی",
+      120,
+      true
+    ),
+    personnel_code: readText(
+      formData,
+      "personnel_code",
+      "کد پرسنلی",
+      50
+    ),
+    father_name: readText(formData, "father_name", "نام پدر", 120),
+    phone: readText(formData, "phone", "تلفن همراه", 30),
+    phone2: readText(formData, "phone2", "تلفن دوم", 30),
+    workplace: readText(formData, "workplace", "محل خدمت", 150),
+    branch: readText(formData, "branch", "فرعی", 100),
+    notes: readText(formData, "notes", "توضیحات", 2000),
   };
+
+  const nationalId = includeNationalId
+    ? readText(formData, "national_id", "کد ملی", 20)
+    : null;
+
+  return { guard, nationalId };
 }
 
 function validateId(value) {
@@ -102,8 +103,10 @@ function handlePersonnelCodeError(error) {
 }
 
 export async function createGuard(formData) {
-  const admin = await requireCEO();
-  const { guard, nationalId } = readGuardData(formData);
+  const { role, admin } = await requireManagementAccess();
+  const isCEO = role === "ceo";
+
+  const { guard, nationalId } = readGuardData(formData, isCEO);
 
   const { data: createdGuard, error } = await admin
     .from("guards")
@@ -115,19 +118,27 @@ export async function createGuard(formData) {
     handlePersonnelCodeError(error);
   }
 
-  const { error: privateError } = await admin
-    .from("guard_private_details")
-    .upsert(
-      {
-        guard_id: createdGuard.id,
-        national_id: nationalId,
-      },
-      { onConflict: "guard_id" }
-    );
+  if (isCEO) {
+    const { error: privateError } = await admin
+      .from("guard_private_details")
+      .upsert(
+        {
+          guard_id: createdGuard.id,
+          national_id: nationalId,
+        },
+        { onConflict: "guard_id" }
+      );
 
-  if (privateError) {
-    await admin.from("guards").delete().eq("id", createdGuard.id);
-    throw new Error("ذخیره اطلاعات خصوصی انجام نشد؛ ثبت اولیه بازگردانی شد.");
+    if (privateError) {
+      await admin
+        .from("guards")
+        .delete()
+        .eq("id", createdGuard.id);
+
+      throw new Error(
+        "ذخیره اطلاعات خصوصی انجام نشد؛ ثبت اولیه بازگردانی شد."
+      );
+    }
   }
 
   revalidatePath("/guards");
@@ -136,9 +147,11 @@ export async function createGuard(formData) {
 }
 
 export async function updateGuard(formData) {
-  const admin = await requireCEO();
+  const { role, admin } = await requireManagementAccess();
+  const isCEO = role === "ceo";
+
   const id = validateId(formData.get("id"));
-  const { guard, nationalId } = readGuardData(formData);
+  const { guard, nationalId } = readGuardData(formData, isCEO);
 
   const { data: existing, error: existingError } = await admin
     .from("guards")
@@ -159,19 +172,23 @@ export async function updateGuard(formData) {
     handlePersonnelCodeError(error);
   }
 
-  const { error: privateError } = await admin
-    .from("guard_private_details")
-    .upsert(
-      {
-        guard_id: id,
-        national_id: nationalId,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "guard_id" }
-    );
+  if (isCEO) {
+    const { error: privateError } = await admin
+      .from("guard_private_details")
+      .upsert(
+        {
+          guard_id: id,
+          national_id: nationalId,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "guard_id" }
+      );
 
-  if (privateError) {
-    throw new Error("اطلاعات اصلی ذخیره شد، اما ذخیره کد ملی انجام نشد.");
+    if (privateError) {
+      throw new Error(
+        "اطلاعات اصلی ذخیره شد، اما ذخیره کد ملی انجام نشد."
+      );
+    }
   }
 
   revalidatePath("/guards");
@@ -180,7 +197,14 @@ export async function updateGuard(formData) {
 }
 
 export async function setGuardStatus(formData) {
-  const admin = await requireCEO();
+  const { role, admin } = await requireManagementAccess();
+
+  if (role !== "ceo") {
+    throw new Error(
+      "فقط مدیرعامل مجاز به تغییر وضعیت نگهبان است."
+    );
+  }
+
   const id = validateId(formData.get("id"));
   const status = String(formData.get("is_active") ?? "");
 

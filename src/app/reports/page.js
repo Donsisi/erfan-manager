@@ -1,4 +1,3 @@
-
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -41,7 +40,13 @@ export default async function ReportsPage({ searchParams }) {
     .single();
 
   if (!profile || !profile.is_active) redirect("/login");
-  if (profile.role !== "ceo") redirect("/dashboard");
+
+  if (!["ceo", "admin"].includes(profile.role)) {
+    redirect("/dashboard");
+  }
+
+  const isCEO = profile.role === "ceo";
+  const backHref = isCEO ? "/dashboard" : "/dashboard/admin";
 
   const { data: reports, error } = await supabase
     .from("command_reports")
@@ -71,7 +76,9 @@ export default async function ReportsPage({ searchParams }) {
             <div>
               <h1 className="font-black text-white">گزارش‌های کاری</h1>
               <p className="mt-1 text-xs text-slate-500">
-                مرکز بررسی گزارش‌های سازمان
+                {isCEO
+                  ? "مرکز بررسی گزارش‌های سازمان"
+                  : "مشاهده گزارش‌های کاری سازمان"}
               </p>
             </div>
           </div>
@@ -86,26 +93,26 @@ export default async function ReportsPage({ searchParams }) {
 
       <div className="mx-auto max-w-6xl px-4 py-7">
         <Link
-          href="/dashboard"
+          href={backHref}
           className="mb-6 inline-flex items-center gap-2 text-sm text-cyan-300"
         >
           <ArrowRight size={17} />
-          بازگشت به پنل مدیرعامل
+          {isCEO ? "بازگشت به پنل مدیرعامل" : "بازگشت به پنل ادمین"}
         </Link>
 
-        {params?.success === "approved" && (
+        {isCEO && params?.success === "approved" && (
           <div className="mb-4 rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-300">
             گزارش با موفقیت تأیید شد.
           </div>
         )}
 
-        {params?.success === "returned" && (
+        {isCEO && params?.success === "returned" && (
           <div className="mb-4 rounded-xl bg-amber-500/10 p-4 text-sm text-amber-300">
             گزارش برای اصلاح به سرپرست شیفت برگشت داده شد.
           </div>
         )}
 
-        {params?.error && (
+        {isCEO && params?.error && (
           <div className="mb-4 rounded-xl bg-red-500/10 p-4 text-sm text-red-300">
             عملیات انجام نشد. اطلاعات را بررسی و دوباره تلاش کنید.
           </div>
@@ -121,6 +128,11 @@ export default async function ReportsPage({ searchParams }) {
               <p className="mt-2 text-xs text-slate-400">
                 تعداد گزارش‌ها: {reports?.length || 0}
               </p>
+              {!isCEO && (
+                <p className="mt-2 text-xs text-amber-300">
+                  دسترسی ادمین در این بخش فقط برای مشاهده گزارش‌ها است.
+                </p>
+              )}
             </div>
           </div>
         </section>
@@ -208,10 +220,14 @@ export default async function ReportsPage({ searchParams }) {
                     </div>
                   )}
 
-                  {status === "pending" && (
+                  {isCEO && status === "pending" && (
                     <div className="mt-5 grid gap-3 border-t border-white/10 pt-5">
                       <form action={approveReport}>
-                        <input type="hidden" name="report_id" value={report.id} />
+                        <input
+                          type="hidden"
+                          name="report_id"
+                          value={report.id}
+                        />
                         <input
                           type="hidden"
                           name="command_id"
@@ -226,7 +242,11 @@ export default async function ReportsPage({ searchParams }) {
                       </form>
 
                       <form action={returnReport} className="space-y-3">
-                        <input type="hidden" name="report_id" value={report.id} />
+                        <input
+                          type="hidden"
+                          name="report_id"
+                          value={report.id}
+                        />
                         <input
                           type="hidden"
                           name="command_id"
@@ -257,4 +277,3 @@ export default async function ReportsPage({ searchParams }) {
     </main>
   );
 }
-

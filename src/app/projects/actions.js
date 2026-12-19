@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
 import { logActivity } from "../../lib/activity-log";
 
-async function requireCEO(supabase) {
+async function requireManagementAccess(supabase) {
   const {
     data: { user },
     error: authError,
@@ -21,7 +21,11 @@ async function requireCEO(supabase) {
     .eq("id", user.id)
     .single();
 
-  if (error || !profile?.is_active || profile.role !== "ceo") {
+  if (
+    error ||
+    !profile?.is_active ||
+    !["ceo", "admin"].includes(profile.role)
+  ) {
     throw new Error("دسترسی غیرمجاز است.");
   }
 
@@ -30,7 +34,7 @@ async function requireCEO(supabase) {
 
 export async function createProjectAction(formData) {
   const supabase = await createClient();
-  const { user, profile } = await requireCEO(supabase);
+  const { user, profile } = await requireManagementAccess(supabase);
 
   const project_name = String(formData.get("project_name") || "").trim();
   const client_name = String(formData.get("client_name") || "").trim();
@@ -67,12 +71,13 @@ export async function createProjectAction(formData) {
 
   revalidatePath("/projects");
   revalidatePath("/dashboard");
+
   redirect("/projects");
 }
 
 export async function updateProjectAction(formData) {
   const supabase = await createClient();
-  const { user, profile } = await requireCEO(supabase);
+  const { user, profile } = await requireManagementAccess(supabase);
 
   const projectId = String(formData.get("project_id") || "").trim();
   const project_name = String(formData.get("project_name") || "").trim();
@@ -104,7 +109,8 @@ export async function updateProjectAction(formData) {
 
   if (error || !project) {
     throw new Error(
-      "ویرایش پروژه انجام نشد: " + (error?.message || "پروژه پیدا نشد.")
+      "ویرایش پروژه انجام نشد: " +
+        (error?.message || "پروژه پیدا نشد.")
     );
   }
 

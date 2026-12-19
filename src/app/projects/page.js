@@ -10,7 +10,6 @@ import {
   Users,
   Pencil,
 } from "lucide-react";
-
 import { createClient } from "../../lib/supabase/server";
 import {
   createProjectAction,
@@ -47,10 +46,13 @@ export default async function ProjectsPage() {
     profileError ||
     !profile ||
     !profile.is_active ||
-    profile.role !== "ceo"
+    !["ceo", "admin"].includes(profile.role)
   ) {
     redirect("/dashboard");
   }
+
+  const isAdmin = profile.role === "admin";
+  const backHref = isAdmin ? "/dashboard/admin" : "/dashboard";
 
   const { data: projects, error: projectsError } = await supabase
     .from("projects")
@@ -75,6 +77,7 @@ export default async function ProjectsPage() {
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300">
               <Building2 size={26} />
             </div>
+
             <div>
               <h1 className="text-xl font-black text-white">
                 مدیریت پروژه‌ها
@@ -86,7 +89,7 @@ export default async function ProjectsPage() {
           </div>
 
           <Link
-            href="/dashboard"
+            href={backHref}
             className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs font-bold text-slate-300 transition hover:bg-white/10"
           >
             <ArrowRight size={16} />
@@ -99,6 +102,7 @@ export default async function ProjectsPage() {
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300">
               <Plus size={21} />
             </div>
+
             <div>
               <h2 className="font-black text-white">تعریف پروژه جدید</h2>
               <p className="mt-1 text-xs text-slate-500">
@@ -107,7 +111,10 @@ export default async function ProjectsPage() {
             </div>
           </div>
 
-          <form action={createProjectAction} className="grid gap-4 sm:grid-cols-2">
+          <form
+            action={createProjectAction}
+            className="grid gap-4 sm:grid-cols-2"
+          >
             <label className={labelClass}>
               <span className="mb-2 block">نام پروژه *</span>
               <input
@@ -170,6 +177,7 @@ export default async function ProjectsPage() {
                 پروژه‌های ثبت‌شده در سامانه
               </p>
             </div>
+
             <span className="shrink-0 rounded-lg border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs font-bold text-cyan-300">
               {projects?.length || 0} پروژه
             </span>
@@ -182,9 +190,11 @@ export default async function ProjectsPage() {
           ) : !projects?.length ? (
             <div className="rounded-2xl border border-dashed border-white/10 px-4 py-12 text-center">
               <Building2 className="mx-auto text-slate-600" size={34} />
+
               <p className="mt-4 text-sm font-bold text-slate-300">
                 هنوز پروژه‌ای ثبت نشده است.
               </p>
+
               <p className="mt-2 text-xs text-slate-500">
                 از فرم بالا اولین پروژه را تعریف کنید.
               </p>
@@ -206,6 +216,7 @@ export default async function ProjectsPage() {
                         <h3 className="break-words font-black text-white">
                           {project.project_name}
                         </h3>
+
                         <p className="mt-1 break-words text-xs text-slate-500">
                           {project.client_name || "کارفرما ثبت نشده"}
                         </p>
@@ -318,13 +329,15 @@ export default async function ProjectsPage() {
                     </form>
                   </details>
 
-                  <Link
-                    href={`/projects/${project.id}/members`}
-                    className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-cyan-400/20 bg-cyan-400/5 px-4 py-3 text-xs font-bold text-cyan-300 transition hover:bg-cyan-400/10"
-                  >
-                    <Users size={15} />
-                    مدیریت اعضای پروژه
-                  </Link>
+                  {!isAdmin && (
+                    <Link
+                      href={`/projects/${project.id}/members`}
+                      className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-cyan-400/20 bg-cyan-400/5 px-4 py-3 text-xs font-bold text-cyan-300 transition hover:bg-cyan-400/10"
+                    >
+                      <Users size={15} />
+                      مدیریت اعضای پروژه
+                    </Link>
+                  )}
                 </article>
               ))}
             </div>

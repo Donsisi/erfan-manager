@@ -18,6 +18,7 @@ import {
 
 const roleNames = {
   ceo: "مدیرعامل",
+  admin: "ادمین",
   inspector: "بازرس",
   administrator: "کارپرداز",
   accountant: "حسابدار",
@@ -89,7 +90,7 @@ export default async function CommandsPage({ searchParams }) {
     );
   }
 
-  if (profile.role !== "ceo") {
+  if (!["ceo", "admin"].includes(profile.role)) {
     return (
       <main dir="rtl" className="min-h-screen bg-slate-100 p-6">
         <div className="mx-auto max-w-xl rounded-2xl bg-white p-8 text-center shadow">
@@ -103,35 +104,42 @@ export default async function CommandsPage({ searchParams }) {
     );
   }
 
-  const [{ data: employees, error: employeesError }, { data: commands, error: commandsError }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, full_name, role")
-        .eq("is_active", true)
-        .order("full_name"),
-      supabase
-        .from("commands")
-        .select(`
-          id,
-          title,
-          description,
-          priority,
-          status,
-          due_at,
-          created_at,
-          assigned_to,
-          assignee:profiles!commands_assigned_to_fkey(full_name, role)
-        `)
-        .order("created_at", { ascending: false }),
-    ]);
+  const backHref =
+    profile.role === "admin" ? "/dashboard/admin" : "/dashboard";
+
+  const [
+    { data: employees, error: employeesError },
+    { data: commands, error: commandsError },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, role")
+      .eq("is_active", true)
+      .order("full_name"),
+
+    supabase
+      .from("commands")
+      .select(`
+        id,
+        title,
+        description,
+        priority,
+        status,
+        due_at,
+        created_at,
+        assigned_to,
+        assignee:profiles!commands_assigned_to_fkey(full_name, role)
+      `)
+      .order("created_at", { ascending: false }),
+  ]);
 
   const errorMessages = {
     unauthorized: "اجازه ثبت دستور برای این حساب وجود ندارد.",
     invalid: "لطفاً تمام فیلدهای ضروری را درست تکمیل کنید.",
     assignee: "مسئول انتخاب‌شده معتبر یا فعال نیست.",
     date: "تاریخ مهلت انجام معتبر نیست.",
-    database: "ثبت دستور انجام نشد. مجوزهای امنیتی دیتابیس را بررسی کنید.",
+    database:
+      "ثبت دستور انجام نشد. مجوزهای امنیتی دیتابیس را بررسی کنید.",
   };
 
   const errorMessage = errorMessages[params?.error] || null;
@@ -146,12 +154,14 @@ export default async function CommandsPage({ searchParams }) {
             </div>
             <div>
               <h1 className="font-black">مدیریت دستورات</h1>
-              <p className="mt-1 text-xs text-slate-400">ERFAN MANAGER</p>
+              <p className="mt-1 text-xs text-slate-400">
+                ERFAN MANAGER
+              </p>
             </div>
           </div>
 
           <Link
-            href="/dashboard"
+            href={backHref}
             className="flex items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm hover:bg-white/10"
           >
             <ArrowRight size={17} />
@@ -189,7 +199,9 @@ export default async function CommandsPage({ searchParams }) {
 
         <section className="rounded-2xl bg-gradient-to-l from-[#0b2946] to-[#087e91] p-6 text-white shadow-lg">
           <p className="text-sm text-cyan-100">مرکز فرماندهی سازمان</p>
-          <h2 className="mt-3 text-2xl font-black">صدور و پیگیری دستورات</h2>
+          <h2 className="mt-3 text-2xl font-black">
+            صدور و پیگیری دستورات
+          </h2>
           <p className="mt-2 text-sm leading-7 text-blue-100">
             ثبت مأموریت، تعیین مسئول، اولویت و مهلت انجام و پیگیری وضعیت اجرا.
           </p>
@@ -210,7 +222,9 @@ export default async function CommandsPage({ searchParams }) {
 
           <form action={createCommand} className="space-y-5">
             <div>
-              <label className="mb-2 block text-sm font-bold">عنوان دستور *</label>
+              <label className="mb-2 block text-sm font-bold">
+                عنوان دستور *
+              </label>
               <input
                 name="title"
                 required
@@ -221,7 +235,9 @@ export default async function CommandsPage({ searchParams }) {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-bold">شرح دستور *</label>
+              <label className="mb-2 block text-sm font-bold">
+                شرح دستور *
+              </label>
               <textarea
                 name="description"
                 required
@@ -233,31 +249,43 @@ export default async function CommandsPage({ searchParams }) {
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
-                <label className="mb-2 block text-sm font-bold">مسئول اجرا *</label>
+                <label className="mb-2 block text-sm font-bold">
+                  مسئول اجرا *
+                </label>
                 <select
                   name="assigned_to"
                   required
                   defaultValue=""
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-blue-500"
                 >
-                  <option value="" disabled>انتخاب مسئول</option>
+                  <option value="" disabled>
+                    انتخاب مسئول
+                  </option>
+
                   {(employees || [])
                     .filter((employee) => employee.id !== user.id)
                     .map((employee) => (
                       <option key={employee.id} value={employee.id}>
-                        {employee.full_name} — {roleNames[employee.role] || employee.role}
+                        {employee.full_name} —{" "}
+                        {roleNames[employee.role] || employee.role}
                       </option>
                     ))}
                 </select>
-                {!employeesError && (employees || []).filter((employee) => employee.id !== user.id).length === 0 && (
-                  <p className="mt-2 text-xs text-amber-700">
-                    کاربر فعال دیگری برای انتخاب وجود ندارد.
-                  </p>
-                )}
+
+                {!employeesError &&
+                  (employees || []).filter(
+                    (employee) => employee.id !== user.id
+                  ).length === 0 && (
+                    <p className="mt-2 text-xs text-amber-700">
+                      کاربر فعال دیگری برای انتخاب وجود ندارد.
+                    </p>
+                  )}
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-bold">اولویت دستور</label>
+                <label className="mb-2 block text-sm font-bold">
+                  اولویت دستور
+                </label>
                 <select
                   name="priority"
                   defaultValue="normal"
@@ -272,7 +300,9 @@ export default async function CommandsPage({ searchParams }) {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-bold">مهلت انجام</label>
+              <label className="mb-2 block text-sm font-bold">
+                مهلت انجام
+              </label>
               <input
                 name="due_at"
                 type="datetime-local"
@@ -282,7 +312,12 @@ export default async function CommandsPage({ searchParams }) {
 
             <button
               type="submit"
-              disabled={!!employeesError || !employees || employees.filter((employee) => employee.id !== user.id).length === 0}
+              disabled={
+                employeesError ||
+                !employees ||
+                employees.filter((employee) => employee.id !== user.id)
+                  .length === 0
+              }
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-4 font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               <Plus size={19} />
@@ -312,16 +347,26 @@ export default async function CommandsPage({ searchParams }) {
 
           <div className="divide-y divide-slate-100">
             {(commands || []).map((command) => (
-              <article key={command.id} className="p-5 transition hover:bg-slate-50">
+              <article
+                key={command.id}
+                className="p-5 transition hover:bg-slate-50"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-bold text-slate-800">{command.title}</h3>
+                    <h3 className="font-bold text-slate-800">
+                      {command.title}
+                    </h3>
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
                       {command.description}
                     </p>
                   </div>
 
-                  <span className={`rounded-lg px-3 py-2 text-xs font-bold ${statusColors[command.status] || "bg-slate-100 text-slate-600"}`}>
+                  <span
+                    className={`rounded-lg px-3 py-2 text-xs font-bold ${
+                      statusColors[command.status] ||
+                      "bg-slate-100 text-slate-600"
+                    }`}
+                  >
                     {statusNames[command.status] || command.status}
                   </span>
                 </div>
@@ -332,7 +377,11 @@ export default async function CommandsPage({ searchParams }) {
                     {command.assignee?.full_name || "مسئول نامشخص"}
                   </span>
 
-                  <span className={`font-bold ${priorityColors[command.priority] || ""}`}>
+                  <span
+                    className={`font-bold ${
+                      priorityColors[command.priority] || ""
+                    }`}
+                  >
                     اولویت: {priorityNames[command.priority] || command.priority}
                   </span>
 
