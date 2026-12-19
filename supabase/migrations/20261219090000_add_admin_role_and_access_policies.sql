@@ -281,6 +281,7 @@ WITH CHECK (
     SELECT 1
     FROM public.project_tickets t
     WHERE t.id = ticket_messages.ticket_id
+      AND t.status <> 'closed'
   )
 );
 
