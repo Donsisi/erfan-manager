@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
 import { logoutAction } from "../actions";
 import EnableNotifications from "../../../components/EnableNotifications";
+import CommandInbox from "../../../components/CommandInbox";
 
 import {
   startPatrol,
@@ -86,6 +87,8 @@ export default async function InspectorDashboard() {
             <EnableNotifications />
           </div>
         </header>
+
+        <CommandInbox userId={user.id} />
 
         <section className="rounded-2xl border border-emerald-400/20 bg-[#1B293C] p-5">
           <h2 className="text-lg font-bold">

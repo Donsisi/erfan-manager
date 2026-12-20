@@ -1,4 +1,4 @@
-
+import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "../../lib/supabase/server";
@@ -24,6 +24,8 @@ function formatDate(value) {
 }
 
 export default async function InspectionReportsPage() {
+  await connection();
+
   const supabase = await createClient();
 
   const {
@@ -43,26 +45,41 @@ export default async function InspectionReportsPage() {
   }
 
   const isCEO = profile.role === "ceo";
+  const isAdmin = profile.role === "admin";
   const isInspector = profile.role === "inspector";
+  const canViewAll = isCEO || isAdmin;
 
   let isRepresentative = false;
+  let representativeProjectIds = [];
 
-  if (!isCEO && !isInspector) {
-    const { data: memberships } = await supabase
-      .from("project_members")
+  if (!canViewAll && !isInspector) {
+    const {
+      data: representatives,
+      error: representativesError,
+    } = await supabase
+      .from("project_representatives")
       .select("project_id")
-      .eq("user_id", user.id)
-      .eq("member_role", "project_representative")
+      .eq("linked_profile_id", user.id)
       .eq("is_active", true);
 
-    isRepresentative = (memberships || []).length > 0;
+    if (representativesError) {
+      throw new Error("دریافت پروژه‌های نماینده با خطا مواجه شد.");
+    }
+
+    representativeProjectIds = [
+      ...new Set(
+        (representatives || []).map((item) => item.project_id)
+      ),
+    ];
+
+    isRepresentative = representativeProjectIds.length > 0;
   }
 
-  if (!isCEO && !isInspector && !isRepresentative) {
+  if (!canViewAll && !isInspector && !isRepresentative) {
     redirect("/dashboard");
   }
 
-  const { data: reports, error: reportsError } = await supabase
+  let reportsQuery = supabase
     .from("inspection_reports")
     .select(`
       id,
@@ -79,10 +96,22 @@ export default async function InspectionReportsPage() {
     `)
     .order("created_at", { ascending: false });
 
+  if (isRepresentative) {
+    reportsQuery = reportsQuery.in(
+      "project_id",
+      representativeProjectIds
+    );
+  }
+
+  const {
+    data: reports,
+    error: reportsError,
+  } = await reportsQuery;
+
   let patrols = [];
   let patrolsError = null;
 
-  if (isCEO) {
+  if (canViewAll) {
     const result = await supabase
       .from("inspection_patrols")
       .select(`
@@ -101,6 +130,14 @@ export default async function InspectionReportsPage() {
   }
 
   const visibleReports = reports || [];
+
+  const backHref = isAdmin
+    ? "/dashboard/admin"
+    : isCEO
+      ? "/dashboard"
+      : isInspector
+        ? "/dashboard/inspector"
+        : "/dashboard/project-representative";
 
   return (
     <main
@@ -138,11 +175,7 @@ export default async function InspectionReportsPage() {
 
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-7">
         <Link
-          href={
-            isInspector
-              ? "/dashboard/inspector"
-              : "/dashboard"
-          }
+          href={backHref}
           className="inline-flex items-center gap-2 text-sm text-cyan-300"
         >
           <ArrowRight size={17} />
@@ -159,7 +192,7 @@ export default async function InspectionReportsPage() {
               </h2>
 
               <p className="mt-2 text-xs text-slate-400">
-                {isCEO
+                {canViewAll
                   ? "مشاهده تمام گزارش‌ها و گشت‌های خاتمه‌یافته"
                   : isInspector
                     ? "مشاهده گزارش‌های ثبت‌شده توسط شما"
@@ -179,7 +212,7 @@ export default async function InspectionReportsPage() {
               </p>
             </div>
 
-            {isCEO && (
+            {canViewAll && (
               <div className="rounded-xl bg-[#101827] p-4">
                 <p className="text-xs text-slate-400">
                   گشت‌های خاتمه‌یافته
@@ -196,6 +229,7 @@ export default async function InspectionReportsPage() {
         {reportsError ? (
           <section className="rounded-xl border border-red-400/20 bg-red-400/10 p-5 text-sm leading-7 text-red-300">
             دریافت گزارش‌ها با خطا مواجه شد.
+
             <p className="mt-2 text-xs">
               {reportsError.message}
             </p>
@@ -278,7 +312,7 @@ export default async function InspectionReportsPage() {
           </section>
         )}
 
-        {isCEO && (
+        {canViewAll && (
           <section className="space-y-4">
             <div className="border-t border-white/10 pt-6">
               <h2 className="text-lg font-black text-white">

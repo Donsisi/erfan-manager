@@ -1,6 +1,7 @@
-
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "../../lib/supabase/server";
+
 export const instant = false;
 
 const OFFICE_ROLES = {
@@ -21,6 +22,8 @@ function formatDate(value) {
 }
 
 export default async function PersonnelPage() {
+  await connection();
+
   const supabase = await createClient();
 
   const {
@@ -37,11 +40,14 @@ export default async function PersonnelPage() {
 
   if (
     !currentProfile ||
-    currentProfile.role !== "ceo" ||
+    !["ceo", "admin"].includes(currentProfile.role) ||
     !currentProfile.is_active
   ) {
     redirect("/dashboard");
   }
+
+  const isAdmin = currentProfile.role === "admin";
+  const backHref = isAdmin ? "/dashboard/admin" : "/dashboard";
 
   const { data: personnel, error: personnelError } = await supabase
     .from("profiles")
@@ -92,7 +98,9 @@ export default async function PersonnelPage() {
       <div className="mx-auto max-w-6xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm text-slate-400">پنل مدیریت مدیرعامل</p>
+            <p className="text-sm text-slate-400">
+              {isAdmin ? "پنل مدیریت سازمانی" : "پنل مدیریت مدیرعامل"}
+            </p>
             <h1 className="mt-1 text-2xl font-bold">مدیریت پرسنل</h1>
             <p className="mt-2 text-sm text-slate-400">
               فهرست کارکنان دفتر و آخرین وضعیت حضور و غیاب
@@ -100,25 +108,23 @@ export default async function PersonnelPage() {
           </div>
 
           <a
-            href="/dashboard"
+            href={backHref}
             className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 transition hover:bg-slate-800"
           >
-            بازگشت به داشبورد
+            بازگشت به پنل
           </a>
         </header>
 
         {personnelError && (
           <section className="rounded-2xl border border-red-800 bg-red-950/40 p-4 text-sm text-red-300">
-            دریافت فهرست پرسنل با خطا مواجه شد:
-            {" "}
+            دریافت فهرست پرسنل با خطا مواجه شد:{" "}
             {personnelError.message}
           </section>
         )}
 
         {attendanceError && (
           <section className="rounded-2xl border border-amber-800 bg-amber-950/30 p-4 text-sm text-amber-300">
-            دریافت سوابق حضور و غیاب با خطا مواجه شد:
-            {" "}
+            دریافت سوابق حضور و غیاب با خطا مواجه شد:{" "}
             {attendanceError.message}
           </section>
         )}

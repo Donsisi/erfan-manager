@@ -18,12 +18,16 @@ import {
   LockKeyhole,
   Activity,
   Building2,
+  FolderKanban,
+  ContactRound,
   ArrowUpLeft,
   Command,
   Clock3,
+  MessageSquareText,
 } from "lucide-react";
 
 const roleNames = {
+  admin: "ادمین سامانه",
   ceo: "مدیرعامل",
   inspector: "بازرس",
   administrator: "کارپرداز",
@@ -84,6 +88,10 @@ export default async function Dashboard() {
   }
 
   // مسیر اختصاصی هر نقش سازمانی
+  if (profile.role === "admin") {
+    redirect("/dashboard/admin");
+  }
+
   if (profile.role === "administrator") {
     redirect("/dashboard/administrator");
   }
@@ -102,6 +110,15 @@ export default async function Dashboard() {
 
   if (profile.role === "inspector") {
     redirect("/dashboard/inspector");
+  }
+
+  if (profile.role === "guard_supervisor") {
+    redirect("/dashboard/guard-supervisor");
+  }
+
+  if (profile.role === "project_representative") {
+  redirect("/dashboard/project-representative");
+
   }
 
   if (profile.role !== "ceo") {
@@ -208,6 +225,54 @@ export default async function Dashboard() {
           </div>
         </section>
 
+        <Link href="/dashboard/monthly-shift-messages" className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-emerald-400/20 bg-[#1B293C] p-5 transition hover:border-emerald-300/50">
+          <div>
+            <h2 className="font-black text-white">لیست‌های شیفت ماهانه نگهبانان</h2>
+            <p className="mt-2 text-xs text-slate-400">مشاهده پیام‌های ارسالی سرپرستان و دریافت خروجی Excel</p>
+          </div>
+          <span className="text-sm font-bold text-emerald-300">مشاهده ←</span>
+        </Link>
+
+        {/* مرکز رسیدگی به درخواست‌ها */}
+        <Link
+          href="/tickets"
+          className="group relative mb-9 block overflow-hidden rounded-3xl border border-cyan-400/30 bg-gradient-to-l from-[#16445a] via-[#18364f] to-[#1B293C] p-6 shadow-xl shadow-cyan-950/20 transition duration-300 hover:-translate-y-1 hover:border-cyan-300/60 hover:shadow-cyan-900/30 sm:p-8"
+        >
+          <div className="pointer-events-none absolute -left-12 -top-20 h-64 w-64 rounded-full border border-cyan-200/[0.08]" />
+          <div className="pointer-events-none absolute -left-4 -top-12 h-44 w-44 rounded-full border border-cyan-200/[0.08]" />
+
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200 shadow-lg shadow-cyan-950/20 sm:h-16 sm:w-16">
+                <MessageSquareText size={30} />
+              </div>
+
+              <div>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-[10px] font-bold text-cyan-200">
+                    مرکز عملیات سازمان
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    میز رسیدگی مدیرعامل
+                  </span>
+                </div>
+
+                <h2 className="text-xl font-black leading-relaxed text-white sm:text-2xl">
+                  درخواست‌ها و پیگیری مسائل پروژه‌ها
+                </h2>
+                <p className="mt-2 max-w-2xl text-xs leading-7 text-slate-300 sm:text-sm">
+                  درخواست‌های نمایندگان پروژه را مشاهده کنید، پاسخ دهید و روند رسیدگی و وضعیت هر درخواست را مدیریت کنید.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center justify-between gap-4 rounded-xl border border-cyan-200/20 bg-[#102b40]/70 px-5 py-3 text-sm font-bold text-white transition group-hover:bg-[#123b52] sm:justify-center">
+              <span>ورود به سامانه تیکتینگ</span>
+              <ArrowUpLeft size={19} className="text-cyan-200 transition group-hover:-translate-x-1" />
+            </div>
+          </div>
+        </Link>
+
         {/* پنج ماژول اصلی */}
         <section className="mb-8">
           <div className="mb-5 flex items-end justify-between">
@@ -225,7 +290,7 @@ export default async function Dashboard() {
             </div>
 
             <span className="hidden rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[10px] text-slate-500 sm:block">
-              ۵ ماژول مدیریتی
+              ۷ ماژول مدیریتی
             </span>
           </div>
 
@@ -366,10 +431,64 @@ export default async function Dashboard() {
               </div>
             </Link>
 
+            {/* ماژول هفتم: بانک اطلاعات نگهبانان */}
+            <Link
+              href="/guards"
+              className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#1B293C] p-5 transition duration-300 hover:-translate-y-1 hover:border-teal-400/40 hover:bg-[#20334b] sm:p-6"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-400">
+                  <ContactRound size={24} />
+                </div>
+                <span className="font-mono text-xs text-slate-600">۰۷</span>
+              </div>
+
+              <h3 className="mt-6 text-base font-black text-white">
+                بانک اطلاعات نگهبانان
+              </h3>
+              <p className="mt-3 text-xs leading-7 text-slate-400">
+                ثبت، ویرایش و مدیریت اطلاعات هویتی و وضعیت نگهبانان
+              </p>
+
+              <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4">
+                <span className="text-[11px] font-bold text-slate-400 group-hover:text-teal-300">
+                  ورود به بانک نگهبانان
+                </span>
+                <ArrowUpLeft size={17} className="text-slate-500 group-hover:text-teal-300" />
+              </div>
+            </Link>
+
+            {/* ماژول ششم: مدیریت پروژه‌ها */}
+            <Link
+              href="/projects"
+              className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#1B293C] p-5 transition duration-300 hover:-translate-y-1 hover:border-indigo-400/40 hover:bg-[#20334b] sm:p-6"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-400">
+                  <FolderKanban size={24} />
+                </div>
+                <span className="font-mono text-xs text-slate-600">۰۶</span>
+              </div>
+
+              <h3 className="mt-6 text-base font-black text-white">
+                مدیریت پروژه‌ها
+              </h3>
+              <p className="mt-3 text-xs leading-7 text-slate-400">
+                ثبت، مشاهده و مدیریت پروژه‌های مؤسسه
+              </p>
+
+              <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4">
+                <span className="text-[11px] font-bold text-slate-400 group-hover:text-indigo-300">
+                  ورود به مدیریت پروژه‌ها
+                </span>
+                <ArrowUpLeft size={17} className="text-slate-500 group-hover:text-indigo-300" />
+              </div>
+            </Link>
+
           </div>
         </section>
 
-        {/* گردش کار سازمان */}
+{/* گردش کار سازمان */}
         <section className="mb-8 rounded-2xl border border-white/[0.08] bg-[#1B293C] p-5 sm:p-7">
           <div className="mb-6 flex items-center justify-between gap-3">
             <div>

@@ -1,4 +1,5 @@
 
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "../../lib/supabase/server";
@@ -15,6 +16,7 @@ import {
   LogOut,
   RefreshCw,
 } from "lucide-react";
+
 export const instant = false;
 
 const actionLabels = {
@@ -72,6 +74,8 @@ function formatDate(value) {
 }
 
 export default async function ActivityPage() {
+  await connection();
+
   const supabase = await createClient();
 
   const {
@@ -164,9 +168,13 @@ export default async function ActivityPage() {
               </span>
               <Activity className="text-amber-300" size={20} />
             </div>
+
             <p className="mt-3 text-2xl font-black text-white">
-              {logsError ? "—" : (logs || []).length.toLocaleString("fa-IR")}
+              {logsError
+                ? "—"
+                : (logs || []).length.toLocaleString("fa-IR")}
             </p>
+
             <p className="mt-2 text-[10px] text-slate-500">
               حداکثر ۲۰۰ رویداد اخیر
             </p>
@@ -179,9 +187,11 @@ export default async function ActivityPage() {
               </span>
               <ShieldCheck className="text-cyan-300" size={20} />
             </div>
+
             <p className="mt-3 text-base font-black text-white">
               {profile.full_name}
             </p>
+
             <p className="mt-2 text-[10px] text-emerald-300">
               دسترسی مجاز به سوابق سازمان
             </p>
@@ -198,6 +208,7 @@ export default async function ActivityPage() {
                 مرتب‌شده بر اساس زمان ثبت
               </p>
             </div>
+
             <Clock3 size={20} className="text-slate-500" />
           </div>
 
@@ -225,7 +236,9 @@ export default async function ActivityPage() {
             <div className="divide-y divide-white/[0.06]">
               {logs.map((log) => {
                 const actionName =
-                  actionLabels[log.action] || log.action || "فعالیت نامشخص";
+                  actionLabels[log.action] ||
+                  log.action ||
+                  "فعالیت نامشخص";
 
                 const style =
                   actionStyles[log.action] ||
@@ -251,6 +264,7 @@ export default async function ActivityPage() {
                         <h3 className="text-xs font-black text-white sm:text-sm">
                           {actionName}
                         </h3>
+
                         <span className="rounded-md bg-white/[0.05] px-2 py-1 text-[9px] text-slate-500">
                           {roleNames[actor?.role] || "کاربر"}
                         </span>

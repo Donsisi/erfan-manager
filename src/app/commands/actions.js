@@ -1,4 +1,3 @@
-
 "use server";
 
 import { createClient } from "../../lib/supabase/server";
@@ -20,11 +19,15 @@ export async function createCommand(formData) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_active")
+    .select("role, is_active, full_name")
     .eq("id", user.id)
     .single();
 
-  if (!profile || profile.role !== "ceo" || !profile.is_active) {
+  if (
+    !profile ||
+    !["ceo", "admin"].includes(profile.role) ||
+    !profile.is_active
+  ) {
     redirect("/commands?error=unauthorized");
   }
 
@@ -75,8 +78,8 @@ export async function createCommand(formData) {
 
   await logActivity(supabase, {
     userId: user.id,
-    action: "command_created",
-    description: `دستور «${title}» ایجاد و ارجاع شد.`,
+    action: "command_create",
+    description: `دستور «${title}» توسط ${profile.full_name} ثبت شد.`,
     entityType: "command",
     entityId: command.id,
   });

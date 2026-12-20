@@ -120,7 +120,9 @@ export default async function AttendancePage({ searchParams }) {
           </div>
 
           <h2 style={{ fontSize: 20, margin: "14px 0" }}>
-            {openRecord ? "حضور شما ثبت شده است" : "هنوز ورود ثبت نشده"}
+            {openRecord
+              ? "حضور شما ثبت شده است"
+              : "هنوز ورود ثبت نشده"}
           </h2>
 
           {openRecord && (
@@ -251,14 +253,13 @@ export default async function AttendancePage({ searchParams }) {
                   <span>
                     خروج:{" "}
                     {record.check_out_at
-                      ? new Date(record.check_out_at).toLocaleTimeString(
-                          "fa-IR",
-                          {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            timeZone: "Asia/Tehran",
-                          }
-                        )
+                      ? new Date(
+                          record.check_out_at
+                        ).toLocaleTimeString("fa-IR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          timeZone: "Asia/Tehran",
+                        })
                       : "ثبت نشده"}
                   </span>
                 </div>

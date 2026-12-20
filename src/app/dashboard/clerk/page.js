@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "../../../lib/supabase/server";
 import { redirect } from "next/navigation";
 import { logoutAction } from "../actions";
+import CommandInbox from "../../../components/CommandInbox";
 export const instant = false;
 
 export default async function ClerkDashboard() {
@@ -32,6 +33,10 @@ export default async function ClerkDashboard() {
       dir="rtl"
       className="min-h-screen bg-[#101827] p-5 text-white"
     >
+      <div className="mx-auto max-w-2xl p-4">
+        <CommandInbox userId={user.id} />
+      </div>
+
       <div className="mx-auto max-w-xl space-y-6">
 
         <header className="rounded-2xl border border-white/10 bg-[#1B293C] p-5">
@@ -44,7 +49,7 @@ export default async function ClerkDashboard() {
           </p>
 
           <p className="mt-2 text-xs text-slate-500">
-            سامانه مدیریت مؤسسه رهبران
+            سامانه مدیریت مؤسسه عرفان
           </p>
         </header>
 
