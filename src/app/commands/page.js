@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "../../lib/supabase/server";
 import { createCommand } from "./actions";
+import DeadlineDatePicker from "./DeadlineDatePicker";
 import {
   ClipboardList,
   Plus,
@@ -303,11 +304,7 @@ export default async function CommandsPage({ searchParams }) {
               <label className="mb-2 block text-sm font-bold">
                 مهلت انجام
               </label>
-              <input
-                name="due_at"
-                type="datetime-local"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-blue-500 sm:max-w-md"
-              />
+              <DeadlineDatePicker />
             </div>
 
             <button

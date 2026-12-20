@@ -142,13 +142,19 @@ export default async function ShiftManagerPage({ searchParams }) {
     redirect("/dashboard");
   }
 
-  const { data: commands = [] } = await supabase
+  const {
+    data: commands = [],
+    error: commandsError,
+  } = await supabase
     .from("commands")
     .select("id, title, description, priority, status, due_at, created_at")
     .eq("assigned_to", user.id)
     .order("created_at", { ascending: false });
 
-  const { data: reports = [] } = await supabase
+  const {
+    data: reports = [],
+    error: reportsError,
+  } = await supabase
     .from("command_reports")
     .select(
       "id, command_id, report_text, result, review_status, review_note, created_at"
@@ -279,7 +285,15 @@ export default async function ShiftManagerPage({ searchParams }) {
             </span>
           </div>
 
-          {commands.length === 0 ? (
+          {commandsError ? (
+            <div className="rounded-2xl border border-red-400/20 bg-red-400/5 p-5 text-sm leading-7 text-red-300">
+              دریافت دستورات با خطا مواجه شد. لطفاً موضوع را به مدیر سامانه اطلاع دهید.
+            </div>
+          ) : reportsError ? (
+            <div className="rounded-2xl border border-red-400/20 bg-red-400/5 p-5 text-sm leading-7 text-red-300">
+              دریافت سوابق گزارش‌ها با خطا مواجه شد. لطفاً موضوع را به مدیر سامانه اطلاع دهید.
+            </div>
+          ) : commands.length === 0 ? (
             <div className="rounded-2xl border border-white/10 bg-[#1B293C] p-8 text-center">
               <ClipboardList className="mx-auto text-slate-500" size={35} />
 

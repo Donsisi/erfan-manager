@@ -244,7 +244,6 @@ export default async function AdministratorDashboard({ searchParams }) {
 
   const [
     { data: requests },
-    { data: commands },
     { data: expenses },
     { data: deliveries },
   ] = await Promise.all([
@@ -253,13 +252,6 @@ export default async function AdministratorDashboard({ searchParams }) {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(30),
-
-    supabase
-      .from("commands")
-      .select("id, title, description, priority, status, due_at, created_at")
-      .eq("assigned_to", user.id)
-      .order("created_at", { ascending: false })
-      .limit(20),
 
     supabase
       .from("expenses")
@@ -273,6 +265,13 @@ export default async function AdministratorDashboard({ searchParams }) {
       .order("created_at", { ascending: false })
       .limit(20),
   ]);
+
+  const { data: commands, error: commandsError } = await supabase
+    .from("commands")
+    .select("id, title, description, priority, status, due_at, created_at")
+    .eq("assigned_to", user.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
 
   const modules = [
     {
@@ -481,7 +480,11 @@ export default async function AdministratorDashboard({ searchParams }) {
             دستورات ارجاع‌شده
           </h2>
 
-          {commands?.length ? (
+          {commandsError ? (
+            <p className="rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-sm leading-7 text-red-300">
+              دریافت دستورات با خطا مواجه شد. لطفاً موضوع را به مدیر سامانه اطلاع دهید.
+            </p>
+          ) : commands?.length ? (
             <div className="space-y-3">
               {commands.map((command) => (
                 <div key={command.id} className="rounded-xl bg-[#101827] p-4">
