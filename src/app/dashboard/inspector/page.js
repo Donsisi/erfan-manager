@@ -269,6 +269,24 @@ export default async function InspectorDashboard() {
                 )}
               </div>
 
+              <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
+                <h3 className="font-bold text-amber-300">
+                  ارزیابی نگهبانان
+                </h3>
+
+                <p className="mt-2 text-sm leading-7 text-slate-400">
+                  پروژه و نگهبان را انتخاب کنید، چهار معیار و امتیاز
+                  ستاره‌ای را ثبت کنید.
+                </p>
+
+                <Link
+                  href="/dashboard/inspector/evaluations"
+                  className="mt-4 block rounded-xl bg-amber-600 p-3 text-center font-bold hover:bg-amber-700"
+                >
+                  ورود به ارزیابی نگهبانان
+                </Link>
+              </div>
+
               <div className="rounded-xl border border-red-400/20 bg-red-400/5 p-4">
                 <h3 className="font-bold text-red-300">
                   خاتمه گشت
