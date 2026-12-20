@@ -262,6 +262,13 @@ export default async function GuardsPage({ searchParams }) {
                   </summary>
 
                   <div className="border-t border-slate-800 bg-slate-950/50 p-4 sm:p-6">
+                    <Link
+                      href={`/guards/${guard.id}/evaluations`}
+                      className="mb-4 inline-block rounded-xl border border-cyan-400/30 bg-cyan-400/5 px-4 py-2 text-sm font-bold text-cyan-300 hover:bg-cyan-400/10"
+                    >
+                      آرشیو ارزیابی عملکرد
+                    </Link>
+
                     <form
                       action={updateGuard}
                       className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
