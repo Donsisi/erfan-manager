@@ -3,6 +3,7 @@ import { createClient } from "../../../lib/supabase/server";
 import { logActivity } from "../../../lib/activity-log";
 import { logoutAction } from "../actions";
 import EnableNotifications from "../../../components/EnableNotifications";
+import StaffCommandReportForm from "../../../components/StaffCommandReportForm";
 import Link from "next/link";
 
 import {
@@ -273,6 +274,12 @@ export default async function AdministratorDashboard({ searchParams }) {
     .order("created_at", { ascending: false })
     .limit(20);
 
+  const { data: commandReports, error: commandReportsError } = await supabase
+    .from("command_reports")
+    .select("id, command_id, report_text, result, review_status, review_note, created_at")
+    .eq("submitted_by", user.id)
+    .order("created_at", { ascending: false });
+
   const modules = [
     {
       title: "درخواست خرید",
@@ -480,27 +487,88 @@ export default async function AdministratorDashboard({ searchParams }) {
             دستورات ارجاع‌شده
           </h2>
 
-          {commandsError ? (
+          {commandsError || commandReportsError ? (
             <p className="rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-sm leading-7 text-red-300">
               دریافت دستورات با خطا مواجه شد. لطفاً موضوع را به مدیر سامانه اطلاع دهید.
             </p>
           ) : commands?.length ? (
             <div className="space-y-3">
-              {commands.map((command) => (
-                <div key={command.id} className="rounded-xl bg-[#101827] p-4">
-                  <h3 className="font-bold text-white">{command.title}</h3>
+              {commands.map((command) => {
+                const report = (commandReports || []).find(
+                  (item) => item.command_id === command.id
+                );
 
-                  <p className="mt-2 text-sm leading-7 text-slate-400">
-                    {command.description}
-                  </p>
+                const reportStatusLabels = {
+                  pending: "در انتظار بررسی مدیرعامل",
+                  approved: "تأییدشده توسط مدیرعامل",
+                  returned: "برگشت برای اصلاح",
+                };
 
-                  <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">
-                    <span>وضعیت: {statusLabel(command.status)}</span>
-                    <span>اولویت: {command.priority}</span>
-                    <span>مهلت: {formatDate(command.due_at)}</span>
+                const canSubmit =
+                  ["new", "referred", "in_progress", "returned"].includes(
+                    command.status
+                  ) && (!report || report.review_status === "returned");
+
+                return (
+                  <div
+                    key={command.id}
+                    className="space-y-4 rounded-xl bg-[#101827] p-4"
+                  >
+                    <h3 className="font-bold text-white">{command.title}</h3>
+
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-400">
+                      {command.description || "بدون توضیحات"}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">
+                      <span>وضعیت: {statusLabel(command.status)}</span>
+                      <span>اولویت: {command.priority}</span>
+                      <span>مهلت: {formatDate(command.due_at)}</span>
+                    </div>
+
+                    {report && (
+                      <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                        <p className="text-sm font-bold text-white">
+                          آخرین گزارش ارسالی
+                        </p>
+                        <p className="text-xs text-amber-300">
+                          {reportStatusLabels[report.review_status] ||
+                            report.review_status}
+                        </p>
+                        <p className="whitespace-pre-wrap text-sm leading-7 text-slate-300">
+                          {report.report_text}
+                        </p>
+                        {report.result && (
+                          <p className="whitespace-pre-wrap text-sm leading-7 text-slate-300">
+                            نتیجه: {report.result}
+                          </p>
+                        )}
+                        {report.review_note && (
+                          <p className="rounded-lg bg-red-400/5 p-3 text-sm leading-7 text-red-300">
+                            توضیح مدیرعامل: {report.review_note}
+                          </p>
+                        )}
+                        <p className="text-xs text-slate-500">
+                          تاریخ ارسال: {formatDate(report.created_at)}
+                        </p>
+                      </div>
+                    )}
+
+                    {canSubmit ? (
+                      <StaffCommandReportForm
+                        commandId={command.id}
+                        report={
+                          report?.review_status === "returned" ? report : null
+                        }
+                      />
+                    ) : !report ? (
+                      <p className="rounded-lg bg-white/5 p-3 text-xs leading-6 text-slate-400">
+                        در وضعیت فعلی امکان ارسال گزارش وجود ندارد.
+                      </p>
+                    ) : null}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-sm text-slate-400">

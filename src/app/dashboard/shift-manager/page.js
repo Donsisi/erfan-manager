@@ -5,6 +5,7 @@ import { logActivity } from "../../../lib/activity-log";
 import { logoutAction } from "../actions";
 import EnableNotifications from "../../../components/EnableNotifications";
 import Link from "next/link";
+import ReviewReportsSection from "./work-reports/ReviewReportsSection";
 
 import {
   ShieldCheck,
@@ -251,6 +252,8 @@ export default async function ShiftManagerPage({ searchParams }) {
             <span className="text-sm font-bold text-cyan-300">مشاهده ←</span>
           </Link>
         </section>
+
+        <ReviewReportsSection searchParams={params} />
 
         {params?.sent && (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-300">
