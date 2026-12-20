@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "../../../lib/supabase/server";
 import { redirect } from "next/navigation";
 import { logoutAction } from "../actions";
+import CommandInbox from "../../../components/CommandInbox";
 
 export const instant = false;
 
@@ -29,8 +30,9 @@ export default async function AccountantDashboard() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 p-5 text-white">
+    <main dir="rtl" className="min-h-screen bg-slate-950 p-5 text-white">
       <div className="mx-auto max-w-xl space-y-6">
+        <CommandInbox userId={user.id} />
 
         <header className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
           <h1 className="text-xl font-bold">پنل حسابداری</h1>
