@@ -123,7 +123,7 @@ export default async function ReportsPage({ searchParams }) {
             <ShieldCheck className="text-cyan-300" size={25} />
             <div>
               <h2 className="font-black text-white">
-                گزارش‌های ارسال‌شده توسط سرپرست شیفت
+                گزارش‌های عملکرد کارکنان
               </h2>
               <p className="mt-2 text-xs text-slate-400">
                 تعداد گزارش‌ها: {reports?.length || 0}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "../../../lib/supabase/server";
 import { redirect } from "next/navigation";
 import { logoutAction } from "../actions";
-import CommandInbox from "../../../components/CommandInbox";
+import StaffCommandReportInbox from "../../../components/StaffCommandReportInbox";
 export const instant = false;
 
 export default async function ClerkDashboard() {
@@ -34,7 +34,7 @@ export default async function ClerkDashboard() {
       className="min-h-screen bg-[#101827] p-5 text-white"
     >
       <div className="mx-auto max-w-2xl p-4">
-        <CommandInbox userId={user.id} />
+        <StaffCommandReportInbox userId={user.id} />
       </div>
 
       <div className="mx-auto max-w-xl space-y-6">
