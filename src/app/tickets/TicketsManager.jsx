@@ -75,7 +75,15 @@ export default function TicketsManager() {
   }, []);
 
   useEffect(() => {
-    loadTickets();
+    let cancelled = false;
+
+    Promise.resolve().then(() => {
+      if (!cancelled) return loadTickets();
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [loadTickets]);
 
   const selectedTicket = tickets.find((ticket) => ticket.id === selectedId);

@@ -86,7 +86,15 @@ export default function TicketsPanel({ projects }) {
   }, [selectedId]);
 
   useEffect(() => {
-    loadTickets();
+    let cancelled = false;
+
+    Promise.resolve().then(() => {
+      if (!cancelled) return loadTickets();
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [loadTickets]);
 
   async function handleCreateTicket(event) {

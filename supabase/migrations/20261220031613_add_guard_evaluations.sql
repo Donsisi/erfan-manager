@@ -2,9 +2,10 @@
 -- Erfan Manager - Phase 2
 -- Guard evaluation, star rating and permanent performance archive
 --
--- STATUS: DRAFT FOR REVIEW. Not applied to any database.
--- Do not run on Production before explicit approval of the
--- project manager.
+-- STATUS: APPLIED to the production Supabase database.
+-- Database migration history version: 20261220031613.
+-- This file is retained to keep the repository migration history
+-- synchronized with the database. Do not apply it again manually.
 --
 -- Design rules:
 --   * Every evaluation is an independent, immutable record.
