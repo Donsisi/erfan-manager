@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   toJalaali,
   toGregorian,
@@ -58,27 +58,20 @@ export default function JalaliDatePicker({
   onChange,
   min,
   max,
-  required = false,
 }) {
   const initial = parseGregorian(
     value || min || max || "2026-03-20"
   );
 
-  const [selected, setSelected] = useState(value || "");
-  const [month, setMonth] = useState({
+  const [internalSelected, setInternalSelected] = useState(value || "");
+  const [internalMonth, setInternalMonth] = useState({
     jy: initial.jy,
     jm: initial.jm,
   });
 
-  // همگام‌سازی با تغییر مقدار دریافتی از کامپوننت والد
-  useEffect(() => {
-    if (value) {
-      setSelected(value);
-      setMonth(parseGregorian(value));
-    } else {
-      setSelected("");
-    }
-  }, [value]);
+  // پشتیبانی از مقدار کنترل‌شده و کنترل‌نشده
+  const selected = value !== undefined ? value : internalSelected;
+  const month = value ? parseGregorian(value) : internalMonth;
 
   const days = useMemo(() => {
     const firstDay = getWeekDay(month.jy, month.jm, 1);
@@ -91,7 +84,7 @@ export default function JalaliDatePicker({
   }, [month]);
 
   function changeMonth(amount) {
-    setMonth((current) => {
+    setInternalMonth((current) => {
       let jy = current.jy;
       let jm = current.jm + amount;
 
@@ -119,7 +112,7 @@ export default function JalaliDatePicker({
     if (min && gregorian < min) return;
     if (max && gregorian > max) return;
 
-    setSelected(gregorian);
+    setInternalSelected(gregorian);
     onChange?.(gregorian);
   }
 
